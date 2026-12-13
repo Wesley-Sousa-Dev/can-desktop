@@ -8,6 +8,7 @@ import '../../theme/app_shadows.dart';
 import '../../theme/app_text_styles.dart';
 import '../../widgets/game/game_cover.dart';
 import '../../widgets/ui/buttons.dart';
+import '../../widgets/ui/layout.dart';
 import '../../widgets/ui/pressable.dart';
 
 /// Galeria de capturas de tela: a imagem grande, as miniaturas e uma janela
@@ -131,44 +132,47 @@ class _MediaGalleryState extends State<MediaGallery> {
                 onPressed: _showPreviousScreenshot,
               ),
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    const columns = 4;
-                    const gap = 8.0;
-                    final thumbnailWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
-                    return Wrap(
-                      spacing: gap,
-                      runSpacing: gap,
-                      children: [
-                        for (final (index, screenshotUrl) in widget.screenshotUrls.indexed)
-                          SizedBox(
-                            width: thumbnailWidth,
-                            child: Pressable(
-                              onPressed: () => _selectedIndex.value = index,
-                              isSelected: index == selectedIndex,
-                              semanticLabel: 'Mostrar captura de tela ${index + 1} de $_totalScreenshots',
-                              builder: (context, state) => AnimatedContainer(
-                                duration: const Duration(milliseconds: 150),
-                                clipBehavior: Clip.antiAlias,
-                                decoration: BoxDecoration(
-                                  borderRadius: AppRadii.mediumAll,
-                                  border: Border.all(
-                                    width: 2,
-                                    color: index == selectedIndex
-                                        ? AppColors.primaryFocus
-                                        : (state.isHovered ? AppColors.borderInput : Colors.transparent),
+                child: LayoutFocusOrder(
+                  // As miniaturas vêm antes do botão "próxima" na ordem do Tab.
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const columns = 4;
+                      const gap = 8.0;
+                      final thumbnailWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
+                      return Wrap(
+                        spacing: gap,
+                        runSpacing: gap,
+                        children: [
+                          for (final (index, screenshotUrl) in widget.screenshotUrls.indexed)
+                            SizedBox(
+                              width: thumbnailWidth,
+                              child: Pressable(
+                                onPressed: () => _selectedIndex.value = index,
+                                isSelected: index == selectedIndex,
+                                semanticLabel: 'Mostrar captura de tela ${index + 1} de $_totalScreenshots',
+                                builder: (context, state) => AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  clipBehavior: Clip.antiAlias,
+                                  decoration: BoxDecoration(
+                                    borderRadius: AppRadii.mediumAll,
+                                    border: Border.all(
+                                      width: 2,
+                                      color: index == selectedIndex
+                                          ? AppColors.primaryFocus
+                                          : (state.isHovered ? AppColors.borderInput : Colors.transparent),
+                                    ),
                                   ),
-                                ),
-                                child: AspectRatio(
-                                  aspectRatio: 16 / 9,
-                                  child: NetworkScreenshot(imageUrl: screenshotUrl, decodeWidth: 320),
+                                  child: AspectRatio(
+                                    aspectRatio: 16 / 9,
+                                    child: NetworkScreenshot(imageUrl: screenshotUrl, decodeWidth: 320),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
               CanIconButton(

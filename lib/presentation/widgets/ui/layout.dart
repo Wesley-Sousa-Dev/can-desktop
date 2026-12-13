@@ -69,6 +69,20 @@ class SidePanel extends StatelessWidget {
   }
 }
 
+/// Mantém a ordem do Tab em volta de um LayoutBuilder. O que ele constrói só
+/// nasce na fase de layout, depois dos irmãos, e o WidgetOrderTraversalPolicy
+/// segue a ordem em que os focos nascem: sem o grupo, os campos de uma grade
+/// iriam para o fim da ordem do Tab. O grupo nasce na hora certa e, por
+/// dentro, segue a ordem dos itens.
+class LayoutFocusOrder extends StatelessWidget {
+  const LayoutFocusOrder({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FocusTraversalGroup(policy: WidgetOrderTraversalPolicy(), child: child);
+}
+
 /// Grade com colunas de mesma largura, como a do CSS grid do site. Os itens
 /// de cada linha ficam com a mesma altura (o "align-items: stretch" do CSS).
 class CanGrid extends StatelessWidget {
@@ -93,41 +107,43 @@ class CanGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columnWidth = (constraints.maxWidth - columnGap * (columns - 1)) / columns;
-        final rows = <Widget>[];
-        var currentRow = <Widget>[];
-        var usedColumns = 0;
+    return LayoutFocusOrder(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columnWidth = (constraints.maxWidth - columnGap * (columns - 1)) / columns;
+          final rows = <Widget>[];
+          var currentRow = <Widget>[];
+          var usedColumns = 0;
 
-        void closeRow() {
-          if (currentRow.isEmpty) {
-            return;
+          void closeRow() {
+            if (currentRow.isEmpty) {
+              return;
+            }
+            final row = Row(
+              crossAxisAlignment: stretchRows ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+              children: currentRow,
+            );
+            rows.add(stretchRows ? IntrinsicHeight(child: row) : row);
+            currentRow = <Widget>[];
+            usedColumns = 0;
           }
-          final row = Row(
-            crossAxisAlignment: stretchRows ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
-            children: currentRow,
-          );
-          rows.add(stretchRows ? IntrinsicHeight(child: row) : row);
-          currentRow = <Widget>[];
-          usedColumns = 0;
-        }
 
-        for (var index = 0; index < children.length; index++) {
-          final span = math.min(spans?[index] ?? 1, columns);
-          if (usedColumns + span > columns) {
-            closeRow();
+          for (var index = 0; index < children.length; index++) {
+            final span = math.min(spans?[index] ?? 1, columns);
+            if (usedColumns + span > columns) {
+              closeRow();
+            }
+            if (currentRow.isNotEmpty) {
+              currentRow.add(SizedBox(width: columnGap));
+            }
+            currentRow.add(SizedBox(width: columnWidth * span + columnGap * (span - 1), child: children[index]));
+            usedColumns += span;
           }
-          if (currentRow.isNotEmpty) {
-            currentRow.add(SizedBox(width: columnGap));
-          }
-          currentRow.add(SizedBox(width: columnWidth * span + columnGap * (span - 1), child: children[index]));
-          usedColumns += span;
-        }
-        closeRow();
+          closeRow();
 
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: rowGap, children: rows);
-      },
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: rowGap, children: rows);
+        },
+      ),
     );
   }
 }
@@ -156,28 +172,30 @@ class SplitColumns extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double firstWidth;
-        final double secondWidth;
-        if (leadingWidth != null) {
-          firstWidth = leadingWidth!;
-          secondWidth = constraints.maxWidth - gap - firstWidth;
-        } else {
-          final columns = leadingSpan + trailingSpan;
-          final columnWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
-          firstWidth = columnWidth * leadingSpan + gap * (leadingSpan - 1);
-          secondWidth = columnWidth * trailingSpan + gap * (trailingSpan - 1);
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: firstWidth, child: leading),
-            SizedBox(width: gap),
-            SizedBox(width: secondWidth, child: trailing),
-          ],
-        );
-      },
+    return LayoutFocusOrder(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final double firstWidth;
+          final double secondWidth;
+          if (leadingWidth != null) {
+            firstWidth = leadingWidth!;
+            secondWidth = constraints.maxWidth - gap - firstWidth;
+          } else {
+            final columns = leadingSpan + trailingSpan;
+            final columnWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
+            firstWidth = columnWidth * leadingSpan + gap * (leadingSpan - 1);
+            secondWidth = columnWidth * trailingSpan + gap * (trailingSpan - 1);
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: firstWidth, child: leading),
+              SizedBox(width: gap),
+              SizedBox(width: secondWidth, child: trailing),
+            ],
+          );
+        },
+      ),
     );
   }
 }

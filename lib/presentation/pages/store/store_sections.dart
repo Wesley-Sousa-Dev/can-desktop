@@ -175,22 +175,24 @@ class _FeaturedSlide extends StatelessWidget {
             boxShadow: AppShadows.strong,
           ),
           child: isLargeWindow
-              ? LayoutBuilder(
-                  builder: (context, constraints) {
-                    final imageWidth = constraints.maxWidth * 2 / 3;
-                    return IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: imageWidth,
-                            child: Column(children: [image]),
-                          ),
-                          Expanded(child: details),
-                        ],
-                      ),
-                    );
-                  },
+              ? LayoutFocusOrder(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final imageWidth = constraints.maxWidth * 2 / 3;
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              width: imageWidth,
+                              child: Column(children: [image]),
+                            ),
+                            Expanded(child: details),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [image, details]),
         );
