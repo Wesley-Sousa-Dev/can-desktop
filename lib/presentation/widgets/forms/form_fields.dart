@@ -114,7 +114,7 @@ class CanTextField extends StatelessWidget {
     required this.focusNode,
     this.error,
     this.hint,
-    this.hintHeight, 
+    this.hintHeight,
     this.placeholder,
     this.isRequired = true,
     this.obscureText = false,
