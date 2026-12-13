@@ -101,14 +101,26 @@ class OrderSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Um total por moeda, sem conversão, como a API cobra: cada valor da
+    // coluna da direita ganha uma linha por moeda, com o real primeiro.
     final totals = calculatePriceTotals(games);
+    final discountedTotals = totals.where((currencyTotals) => currencyTotals.discountInCents > 0);
+    final hasOtherCurrency = totals.any((currencyTotals) => currencyTotals.currencyCode != brazilianRealCode);
+    String formatAmounts(Iterable<PriceTotals> totalsToShow, int Function(PriceTotals) amountOf, {String sign = ''}) {
+      return [
+        for (final currencyTotals in totalsToShow)
+          '$sign${formatPriceInCents(amountOf(currencyTotals), currencyCode: currencyTotals.currencyCode)}',
+      ].join('\n');
+    }
+
     Widget totalRow(String term, String value, {TextStyle? termStyle, TextStyle? valueStyle}) => Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
+      spacing: 16,
       children: [
         Text(term, style: termStyle ?? AppTextStyles.medium.withColor(AppColors.subtitle)),
-        Text(value, style: valueStyle ?? AppTextStyles.medium),
+        Text(value, textAlign: TextAlign.right, style: valueStyle ?? AppTextStyles.medium),
       ],
     );
 
@@ -142,7 +154,7 @@ class OrderSummary extends StatelessWidget {
                         Text(
                           game.currentPriceInCents == null
                               ? 'Preço indisponível'
-                              : formatPriceInCents(game.currentPriceInCents!),
+                              : formatPriceInCents(game.currentPriceInCents!, currencyCode: game.currencyCode),
                           style: AppTextStyles.small.withColor(AppColors.subtitle),
                         ),
                       ],
@@ -154,8 +166,15 @@ class OrderSummary extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              totalRow('Preço cheio (${formatGameCount(games.length)})', formatPriceInCents(totals.fullPriceInCents)),
-              if (totals.discountInCents > 0) totalRow('Descontos', '−${formatPriceInCents(totals.discountInCents)}'),
+              totalRow(
+                'Preço cheio (${formatGameCount(games.length)})',
+                formatAmounts(totals, (currencyTotals) => currencyTotals.fullPriceInCents),
+              ),
+              if (discountedTotals.isNotEmpty)
+                totalRow(
+                  'Descontos',
+                  formatAmounts(discountedTotals, (currencyTotals) => currencyTotals.discountInCents, sign: '−'),
+                ),
               Container(
                 padding: const EdgeInsets.only(top: 12),
                 decoration: const BoxDecoration(
@@ -163,11 +182,16 @@ class OrderSummary extends StatelessWidget {
                 ),
                 child: totalRow(
                   'Total',
-                  formatPriceInCents(totals.totalInCents),
+                  formatAmounts(totals, (currencyTotals) => currencyTotals.totalInCents),
                   termStyle: AppTextStyles.medium.emphasized,
                   valueStyle: AppTextStyles.large.emphasized,
                 ),
               ),
+              if (hasOtherCurrency)
+                Text(
+                  'Jogos vendidos em outra moeda são cobrados nela, sem conversão para o real.',
+                  style: AppTextStyles.small.withColor(AppColors.subtitle),
+                ),
             ],
           ),
           ...children,

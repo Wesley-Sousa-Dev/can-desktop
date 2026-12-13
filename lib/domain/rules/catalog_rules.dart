@@ -134,8 +134,9 @@ enum CatalogSortOrder {
 
 int _compareByDiscount(Game first, Game second) => second.discountPercent.compareTo(first.discountPercent);
 
-// Jogo sem preço vale "infinito" e vai para o fim; dois sem preço empatam.
-int _compareByPrice(Game first, Game second) => getCurrentPriceInCents(first).compareTo(getCurrentPriceInCents(second));
+// Jogo sem preço em reais vale "infinito" e vai para o fim; dois assim empatam.
+int _compareByPrice(Game first, Game second) =>
+    getComparablePriceInCents(first).compareTo(getComparablePriceInCents(second));
 
 int _compareByName(Game first, Game second) => compareInPortuguese(first.title, second.title);
 
@@ -204,18 +205,18 @@ List<T> selectRecommendedGames<T extends GameShowcase>(List<T> games, List<T> fe
   return _excludeGames(games, featuredGames).take(_catalogTabGameCount).toList();
 }
 
-/// Jogos até R$ 20, dos mais baratos para os mais caros.
+/// Jogos até R$ 20, dos mais baratos para os mais caros. Jogos em outra moeda ficam de fora.
 List<T> selectBudgetGames<T extends GameShowcase>(List<T> games) {
-  final budgetGames = games.where((game) => getCurrentPriceInCents(game) <= _budgetPriceInCents).toList();
+  final budgetGames = games.where((game) => getComparablePriceInCents(game) <= _budgetPriceInCents).toList();
   return sortCatalog(budgetGames, CatalogSortOrder.lowestPrice).take(_catalogTabGameCount).toList();
 }
 
-/// Jogos acima de R$ 20 e até R$ 50, na ordem recomendada.
+/// Jogos acima de R$ 20 e até R$ 50, na ordem recomendada. Jogos em outra moeda ficam de fora.
 List<T> selectMidRangeGames<T extends GameShowcase>(List<T> games) {
   return games
       .where((game) {
-        final currentPriceInCents = getCurrentPriceInCents(game);
-        return currentPriceInCents > _budgetPriceInCents && currentPriceInCents <= _midRangePriceInCents;
+        final priceInCents = getComparablePriceInCents(game);
+        return priceInCents > _budgetPriceInCents && priceInCents <= _midRangePriceInCents;
       })
       .take(_catalogTabGameCount)
       .toList();

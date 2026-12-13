@@ -1,8 +1,8 @@
 import '../entities/game.dart';
 import 'pricing.dart';
 
-/// buy: jogo pago · free: gratuito · unavailable: a loja não informou o preço
-/// em reais, então não dá para comprar. Todo jogo da API é uma oferta à venda,
+/// buy: jogo pago · free: gratuito · unavailable: a loja não informou o
+/// preço, então não dá para comprar. Todo jogo da API é uma oferta à venda,
 /// então não existe a opção "em breve".
 enum PurchaseOption {
   buy,

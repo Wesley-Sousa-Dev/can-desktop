@@ -1,6 +1,9 @@
+import '../../core/formatting/currency_format.dart';
+import '../../core/formatting/text_format.dart';
 import '../../domain/entities/collection_entry.dart';
 import '../../domain/entities/game.dart';
 import '../../domain/entities/genre.dart';
+import '../../domain/entities/money.dart';
 import '../../domain/entities/order.dart';
 import '../../domain/entities/user_profile.dart';
 import '../datasources/genre_local_data_source.dart';
@@ -10,22 +13,28 @@ import '../models/api_models.dart';
 // a API pode mandar incompleto é tratado aqui, para a interface não precisar
 // desconfiar dos dados.
 
-// A API pode repetir um gênero com nomes diferentes ("Action" e "Ação"); os
-// nomes exibidos são sempre os da Can.
+// A API devolve os gêneros da Steam, com o id numérico dela. Só os gêneros da
+// Can entram, com os nomes da Can; os outros (Indie, Casual...) ficam de fora.
 List<Genre> _toGenres(ApiGameModel apiGame) {
-  final genreIds = <GenreId>{for (final apiGenre in apiGame.genres) ?GenreId.fromApiValue(apiGenre.id)};
+  final genreIds = <GenreId>{for (final apiGenre in apiGame.genres) ?GenreId.fromSteamGenreId(apiGenre.id)};
   return [for (final genreId in genreIds) canGenres[genreId]!];
 }
 
-// O priceInCents da API já vem com desconto. O preço cheio sai de price.original,
-// que só vale quando a moeda é o real.
+// A moeda só importa quando há preço. Jogos gratuitos e sem moeda informada ficam em reais.
+String _toCurrencyCode(ApiGameModel apiGame) {
+  final currency = apiGame.price.currency.trim().toUpperCase();
+  return currency.isEmpty ? brazilianRealCode : currency;
+}
+
+// O priceInCents da API já vem com desconto, na moeda de price.currency. O
+// preço cheio sai de price.original, que vem na mesma moeda, em unidades.
 int? toFullPriceInCents(ApiGameModel apiGame) {
   final currentPriceInCents = apiGame.priceInCents;
   if (currentPriceInCents == null) {
     return null;
   }
   final originalPrice = apiGame.price.original;
-  if (apiGame.discountPercent > 0 && apiGame.price.currency == 'BRL' && originalPrice != null) {
+  if (apiGame.discountPercent > 0 && originalPrice != null) {
     final originalPriceInCents = (originalPrice * 100).round();
     return originalPriceInCents > currentPriceInCents ? originalPriceInCents : currentPriceInCents;
   }
@@ -42,8 +51,9 @@ GameShowcase toGameShowcase(ApiGameModel apiGame) {
     genres: _toGenres(apiGame),
     priceInCents: fullPriceInCents,
     currentPriceInCents: apiGame.priceInCents,
-    // Sem preço em reais, um desconto sozinho não significa nada para quem compra.
+    // Sem preço, um desconto sozinho não significa nada para quem compra.
     discountPercent: fullPriceInCents == null ? 0 : apiGame.discountPercent,
+    currencyCode: _toCurrencyCode(apiGame),
     coverImageUrl: apiGame.coverImageUrl,
     tags: apiGame.tags,
     publisher: apiGame.publisher,
@@ -51,18 +61,94 @@ GameShowcase toGameShowcase(ApiGameModel apiGame) {
   );
 }
 
-SystemRequirements _toSystemRequirements(ApiSystemRequirementsModel apiRequirements) {
-  return SystemRequirements(
-    operatingSystem: apiRequirements.operatingSystem,
-    processor: apiRequirements.processor,
-    memory: apiRequirements.memory,
-    graphics: apiRequirements.graphics,
-    storage: apiRequirements.storage,
-  );
+// Rótulos que a Steam usa nos requisitos, em português e em inglês (depende de
+// como a desenvolvedora preencheu), com o nome que a Can mostra. As chaves
+// ficam sem acento e em minúsculas, como normalizeForSearch as deixa.
+const Map<String, String> _requirementLabels = {
+  'so': 'Sistema operacional',
+  'os': 'Sistema operacional',
+  'sistema operacional': 'Sistema operacional',
+  'operating system': 'Sistema operacional',
+  'processador': 'Processador',
+  'processor': 'Processador',
+  'cpu': 'Processador',
+  'memoria': 'Memória',
+  'memory': 'Memória',
+  'ram': 'Memória',
+  'placa de video': 'Placa de vídeo',
+  'graficos': 'Placa de vídeo',
+  'graphics': 'Placa de vídeo',
+  'video card': 'Placa de vídeo',
+  'gpu': 'Placa de vídeo',
+  'armazenamento': 'Armazenamento',
+  'espaco em disco': 'Armazenamento',
+  'storage': 'Armazenamento',
+  'hard drive': 'Armazenamento',
+  'hard disk space': 'Armazenamento',
+  'disk space': 'Armazenamento',
+  'placa de som': 'Placa de som',
+  'sound card': 'Placa de som',
+  'sound': 'Placa de som',
+  'rede': 'Rede',
+  'network': 'Rede',
+  'directx': 'DirectX',
+  'outras observacoes': 'Outras observações',
+  'observacoes adicionais': 'Outras observações',
+  'additional notes': 'Outras observações',
+  'other requirements': 'Outras observações',
+};
+
+// "Rótulo: valor", com o rótulo curto e sem dois-pontos. Exigir espaço depois
+// dos dois-pontos evita partir endereços como "https://...".
+final RegExp _labeledRequirementPattern = RegExp(r'^([^:]{1,40}):\s+(.+)$');
+
+/// Lê o texto de requisitos da API (um item por linha, "Rótulo: valor") e
+/// troca os rótulos conhecidos pelos da Can. Linhas sem rótulo, como
+/// "Requer um processador de 64 bits", entram com o rótulo vazio.
+List<RequirementItem> parseRequirementItems(String requirementsText) {
+  final items = <RequirementItem>[];
+  for (final rawLine in requirementsText.split('\n')) {
+    final line = rawLine.trim();
+    if (line.isEmpty) {
+      continue;
+    }
+    final match = _labeledRequirementPattern.firstMatch(line);
+    if (match == null) {
+      items.add(RequirementItem(label: '', value: line));
+      continue;
+    }
+    // A Steam marca rótulos com "*" (nota de rodapé) e "®" (DirectX®).
+    final rawLabel = match.group(1)!.replaceAll(RegExp('[*®™]'), '').trim();
+    final label = _requirementLabels[normalizeForSearch(rawLabel)] ?? rawLabel;
+    items.add(RequirementItem(label: label, value: match.group(2)!.trim()));
+  }
+  return items;
+}
+
+// A Steam guarda requisitos de plataformas que o jogo já não tem (o LIMBO
+// traz os do Linux sem estar à venda para Linux), então só entram as
+// plataformas em que o jogo está disponível. Sem plataformas informadas, entram todas.
+List<PlatformRequirements> _toSystemRequirements(ApiGameDetailsModel apiDetails, List<Platform> availablePlatforms) {
+  final requirementsByPlatform = {
+    Platform.windows: apiDetails.windowsRequirements,
+    Platform.macos: apiDetails.macRequirements,
+    Platform.linux: apiDetails.linuxRequirements,
+  };
+  return [
+    for (final MapEntry(key: platform, value: apiRequirements) in requirementsByPlatform.entries)
+      if ((availablePlatforms.isEmpty || availablePlatforms.contains(platform)) &&
+          (apiRequirements.minimum.trim().isNotEmpty || apiRequirements.recommended.trim().isNotEmpty))
+        PlatformRequirements(
+          platform: platform,
+          minimum: parseRequirementItems(apiRequirements.minimum),
+          recommended: parseRequirementItems(apiRequirements.recommended),
+        ),
+  ];
 }
 
 GameDetails toGameDetails(ApiGameDetailsModel apiDetails) {
   final showcase = toGameShowcase(apiDetails.game);
+  final platforms = [for (final platform in apiDetails.platforms) ?Platform.fromApiValue(platform)];
   return GameDetails(
     id: showcase.id,
     title: showcase.title,
@@ -72,6 +158,7 @@ GameDetails toGameDetails(ApiGameDetailsModel apiDetails) {
     priceInCents: showcase.priceInCents,
     currentPriceInCents: showcase.currentPriceInCents,
     discountPercent: showcase.discountPercent,
+    currencyCode: showcase.currencyCode,
     coverImageUrl: showcase.coverImageUrl,
     tags: showcase.tags,
     publisher: showcase.publisher,
@@ -80,9 +167,12 @@ GameDetails toGameDetails(ApiGameDetailsModel apiDetails) {
       for (final section in apiDetails.aboutSections)
         if (section.text.trim().isNotEmpty) GameAboutSection(title: section.title, text: section.text),
     ],
-    platforms: [for (final platform in apiDetails.platforms) ?Platform.fromApiValue(platform)],
-    features: [for (final feature in apiDetails.features) ?GameFeature.fromApiValue(feature)],
-    accessibilityFeatures: apiDetails.accessibilityFeatures,
+    platforms: platforms,
+    // Um Set, porque duas categorias da Steam podem virar o mesmo recurso.
+    features: {for (final feature in apiDetails.features) ?GameFeature.fromApiValue(feature)}.toList(),
+    accessibilityFeatures: {
+      for (final feature in apiDetails.accessibilityFeatures) ?AccessibilityFeature.fromApiValue(feature),
+    }.toList(),
     languages: [
       for (final language in apiDetails.languages)
         LanguageSupport(
@@ -94,8 +184,7 @@ GameDetails toGameDetails(ApiGameDetailsModel apiDetails) {
     ],
     ageRating: AgeRating.fromApiValue(apiDetails.ageRating),
     ageRatingDescriptors: apiDetails.ageRatingDescriptors,
-    minimumRequirements: _toSystemRequirements(apiDetails.minimumRequirements),
-    recommendedRequirements: _toSystemRequirements(apiDetails.recommendedRequirements),
+    systemRequirements: _toSystemRequirements(apiDetails, platforms),
   );
 }
 
@@ -121,11 +210,20 @@ Order toOrder(ApiOrderModel apiOrder, PaymentMethod requestedPaymentMethod) {
     gameIds: apiOrder.gameIds,
     paymentMethod: PaymentMethod.fromApiValue(apiOrder.paymentMethod) ?? requestedPaymentMethod,
     createdAt: apiOrder.createdAt,
-    totalInCents: (apiOrder.total * 100).round(),
+    totals: [
+      for (final total in apiOrder.totalsByCurrency)
+        MoneyAmount(amountInCents: total.totalInCents, currencyCode: total.currency),
+    ],
   );
 }
 
-/// Corpo de POST /cart e POST /wishlist: a API guarda o jogo para somar o pedido depois.
+/// Corpo de POST /cart e POST /wishlist: a API guarda o jogo para somar o
+/// pedido depois. A moeda vai junto, porque ela soma cada moeda separada.
 JsonMap toCollectionGameSnapshot(Game game) {
-  return {'id': game.id, 'title': game.title, 'priceInCents': game.currentPriceInCents};
+  return {
+    'id': game.id,
+    'title': game.title,
+    'priceInCents': game.currentPriceInCents,
+    'price': {'currency': game.currencyCode},
+  };
 }

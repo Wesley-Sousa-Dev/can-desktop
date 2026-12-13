@@ -13,6 +13,7 @@ import '../../widgets/game/game_card.dart';
 import '../../widgets/game/game_cover.dart';
 import '../../widgets/ui/badges.dart';
 import '../../widgets/ui/buttons.dart';
+import '../../widgets/ui/can_tab_bar.dart';
 import '../../widgets/ui/layout.dart';
 
 /// Coluna da direita do topo da página, como na Steam: capa, resumo e ficha técnica.
@@ -142,46 +143,55 @@ class AboutSection extends StatelessWidget {
   }
 }
 
-const List<(String Function(SystemRequirements requirements), String)> _requirementLabels = [
-  (_operatingSystemOf, 'Sistema operacional'),
-  (_processorOf, 'Processador'),
-  (_memoryOf, 'Memória'),
-  (_graphicsOf, 'Placa de vídeo'),
-  (_storageOf, 'Armazenamento'),
-];
+/// Requisitos por plataforma, como na Steam: abas quando o jogo informa mais
+/// de uma, e os mínimos e recomendados lado a lado. [requirements] não pode
+/// ser vazia e vem na ordem Windows, macOS e Linux.
+class SystemRequirementsSection extends StatefulWidget {
+  const SystemRequirementsSection({super.key, required this.requirements});
 
-String _operatingSystemOf(SystemRequirements requirements) => requirements.operatingSystem;
-String _processorOf(SystemRequirements requirements) => requirements.processor;
-String _memoryOf(SystemRequirements requirements) => requirements.memory;
-String _graphicsOf(SystemRequirements requirements) => requirements.graphics;
-String _storageOf(SystemRequirements requirements) => requirements.storage;
+  final List<PlatformRequirements> requirements;
 
-/// A Steam nem sempre informa todos os itens; os vazios não aparecem.
-bool hasAnyRequirement(SystemRequirements requirements) {
-  return _requirementLabels.any((requirement) => requirement.$1(requirements).trim().isNotEmpty);
+  @override
+  State<SystemRequirementsSection> createState() => _SystemRequirementsSectionState();
 }
 
-class SystemRequirementsSection extends StatelessWidget {
-  const SystemRequirementsSection({
-    super.key,
-    required this.minimumRequirements,
-    required this.recommendedRequirements,
-  });
-
-  final SystemRequirements minimumRequirements;
-  final SystemRequirements recommendedRequirements;
+class _SystemRequirementsSectionState extends State<SystemRequirementsSection> {
+  // A Can é um app de Windows, então a aba dele, quando existe, abre primeiro.
+  late Platform _selectedPlatform = widget.requirements.first.platform;
 
   @override
   Widget build(BuildContext context) {
+    final requirements = widget.requirements;
+    final selectedRequirements = requirements.firstWhere(
+      (platformRequirements) => platformRequirements.platform == _selectedPlatform,
+      orElse: () => requirements.first,
+    );
+    final hasSeveralPlatforms = requirements.length > 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Requisitos de sistema'),
+        SectionHeader(
+          title: 'Requisitos de sistema',
+          // Com uma plataforma só não há abas, então o texto diz de qual ela é.
+          description: hasSeveralPlatforms ? null : 'Para ${selectedRequirements.platform.displayName}.',
+        ),
+        if (hasSeveralPlatforms) ...[
+          CanTabBar<Platform>(
+            semanticLabel: 'Requisitos por plataforma',
+            tabs: [
+              for (final platformRequirements in requirements)
+                CanTab(platformRequirements.platform, platformRequirements.platform.displayName),
+            ],
+            selectedId: selectedRequirements.platform,
+            onSelected: (platform) => setState(() => _selectedPlatform = platform),
+          ),
+          const SizedBox(height: 16),
+        ],
         CanGrid(
           columns: 2,
           children: [
-            _RequirementsList(title: 'Mínimos', requirements: minimumRequirements),
-            _RequirementsList(title: 'Recomendados', requirements: recommendedRequirements),
+            _RequirementsList(title: 'Mínimos', items: selectedRequirements.minimum),
+            _RequirementsList(title: 'Recomendados', items: selectedRequirements.recommended),
           ],
         ),
       ],
@@ -190,16 +200,13 @@ class SystemRequirementsSection extends StatelessWidget {
 }
 
 class _RequirementsList extends StatelessWidget {
-  const _RequirementsList({required this.title, required this.requirements});
+  const _RequirementsList({required this.title, required this.items});
 
   final String title;
-  final SystemRequirements requirements;
+  final List<RequirementItem> items;
 
   @override
   Widget build(BuildContext context) {
-    final informedRequirements = _requirementLabels
-        .where((requirement) => requirement.$1(requirements).trim().isNotEmpty)
-        .toList();
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: const BoxDecoration(
@@ -218,29 +225,69 @@ class _RequirementsList extends StatelessWidget {
               style: AppTextStyles.medium.emphasized.trackingWide.withColor(AppColors.subtitle),
             ),
           ),
-          if (informedRequirements.isEmpty)
+          if (items.isEmpty)
             Text('A loja não informou estes requisitos.', style: AppTextStyles.medium.withColor(AppColors.subtitle)),
-          for (final (readValue, label) in informedRequirements)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppTextStyles.small.withColor(AppColors.subtitle)),
-                Text(readValue(requirements), style: AppTextStyles.medium),
-              ],
-            ),
+          for (final item in items)
+            // Observações sem rótulo ("Requer um processador de 64 bits") aparecem como texto solto.
+            if (item.label.isEmpty)
+              Text(item.value, style: AppTextStyles.medium)
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.label, style: AppTextStyles.small.withColor(AppColors.subtitle)),
+                  Text(item.value, style: AppTextStyles.medium),
+                ],
+              ),
         ],
       ),
     );
   }
 }
 
-const Map<GameFeature, (String, IconData)> _featurePresentation = {
-  GameFeature.singlePlayer: ('Um jogador', LucideIcons.user),
-  GameFeature.onlineMultiplayer: ('Multijogador on-line', LucideIcons.users),
-  GameFeature.coOp: ('Cooperativo', LucideIcons.handshake),
-  GameFeature.achievements: ('Conquistas', LucideIcons.trophy),
-  GameFeature.controllerSupport: ('Suporte a controle', LucideIcons.gamepad2),
-  GameFeature.cloudSaves: ('Salvamento na nuvem', LucideIcons.cloud),
+// Nomes em português das categorias da Steam, como a loja dela os escreve,
+// mas sem as abreviações ("Compat. total com controle").
+(String, IconData) _describeFeature(GameFeature feature) => switch (feature) {
+  GameFeature.singlePlayer => ('Um jogador', LucideIcons.user),
+  GameFeature.multiplayer => ('Multijogador', LucideIcons.users),
+  GameFeature.massivelyMultiplayer => ('Multijogador massivo (MMO)', LucideIcons.globe),
+  GameFeature.playerVersusPlayer => ('Jogador contra jogador (JxJ)', LucideIcons.swords),
+  GameFeature.onlinePlayerVersusPlayer => ('JxJ on-line', LucideIcons.swords),
+  GameFeature.lanPlayerVersusPlayer => ('JxJ em rede local (LAN)', LucideIcons.network),
+  GameFeature.splitScreenPlayerVersusPlayer => ('JxJ em tela dividida', LucideIcons.columns2),
+  GameFeature.coOp => ('Cooperativo', LucideIcons.handshake),
+  GameFeature.onlineCoOp => ('Cooperativo on-line', LucideIcons.handshake),
+  GameFeature.lanCoOp => ('Cooperativo em rede local (LAN)', LucideIcons.network),
+  GameFeature.splitScreenCoOp => ('Cooperativo em tela dividida', LucideIcons.columns2),
+  GameFeature.splitScreen => ('Tela dividida', LucideIcons.columns2),
+  GameFeature.crossPlatformMultiplayer => ('Multijogador multiplataforma', LucideIcons.monitorSmartphone),
+  GameFeature.partialControllerSupport => ('Compatibilidade parcial com controle', LucideIcons.gamepad),
+  GameFeature.fullControllerSupport => ('Compatibilidade total com controle', LucideIcons.gamepad2),
+  GameFeature.achievements => ('Conquistas Steam', LucideIcons.trophy),
+  GameFeature.cloudSaves => ('Nuvem Steam', LucideIcons.cloud),
+  GameFeature.leaderboards => ('Classificações Steam', LucideIcons.listOrdered),
+  GameFeature.tradingCards => ('Cartas colecionáveis Steam', LucideIcons.layers),
+  GameFeature.steamWorkshop => ('Oficina Steam', LucideIcons.wrench),
+  GameFeature.steamChinaWorkshop => ('Oficina Steam da China', LucideIcons.wrench),
+  GameFeature.familySharing => ('Compartilhamento em família', LucideIcons.house),
+  GameFeature.remotePlayOnPhone => ('Remote Play no celular', LucideIcons.smartphone),
+  GameFeature.remotePlayOnTablet => ('Remote Play no tablet', LucideIcons.tablet),
+  GameFeature.remotePlayOnTv => ('Remote Play na TV', LucideIcons.tv),
+  GameFeature.remotePlayTogether => ('Remote Play Together', LucideIcons.cast),
+  GameFeature.asyncGameNotifications => ('Notificações de jogo assíncrono', LucideIcons.bell),
+  GameFeature.steamTimeline => ('Linha do Tempo do Steam', LucideIcons.history),
+  GameFeature.valveAntiCheat => ('Valve Antitrapaça (VAC)', LucideIcons.shieldCheck),
+  GameFeature.statistics => ('Estatísticas', LucideIcons.chartColumn),
+  GameFeature.sourceSdk => ('Inclui Source SDK', LucideIcons.code),
+  GameFeature.levelEditor => ('Inclui editor de níveis', LucideIcons.pencilRuler),
+  GameFeature.commentary => ('Comentários dos desenvolvedores', LucideIcons.messageSquare),
+  GameFeature.inAppPurchases => ('Compras no jogo', LucideIcons.shoppingBag),
+  GameFeature.highQualityAudio => ('Áudio de alta qualidade', LucideIcons.headphones),
+  GameFeature.hdr => ('HDR disponível', LucideIcons.sun),
+  GameFeature.vrSupport => ('Compatível com realidade virtual', LucideIcons.glasses),
+  GameFeature.vrOnly => ('Exclusivo para realidade virtual', LucideIcons.glasses),
+  GameFeature.trackedMotionControllers => ('Compatível com controles de movimento', LucideIcons.hand),
+  GameFeature.steamVrCollectibles => ('Colecionáveis do SteamVR', LucideIcons.gem),
 };
 
 class GameFeaturesPanel extends StatelessWidget {
@@ -256,15 +303,15 @@ class GameFeaturesPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,
         children: [
-          for (final feature in features)
+          for (final (label, icon) in features.map(_describeFeature))
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: const BoxDecoration(color: AppColors.card, borderRadius: AppRadii.mediumAll),
               child: Row(
                 spacing: 12,
                 children: [
-                  Icon(_featurePresentation[feature]!.$2, size: 20, color: AppColors.primaryFocus),
-                  Expanded(child: Text(_featurePresentation[feature]!.$1, style: AppTextStyles.medium)),
+                  Icon(icon, size: 20, color: AppColors.primaryFocus),
+                  Expanded(child: Text(label, style: AppTextStyles.medium)),
                 ],
               ),
             ),
@@ -274,10 +321,33 @@ class GameFeaturesPanel extends StatelessWidget {
   }
 }
 
+String _describeAccessibilityFeature(AccessibilityFeature feature) => switch (feature) {
+  AccessibilityFeature.adjustableDifficulty => 'Dificuldade ajustável',
+  AccessibilityFeature.saveAnytime => 'Salvamento a qualquer momento',
+  AccessibilityFeature.adjustableTextSize => 'Texto de tamanho ajustável',
+  AccessibilityFeature.subtitleOptions => 'Opções de legendas',
+  AccessibilityFeature.closedCaptions => 'Legendas ocultas (CC)',
+  AccessibilityFeature.colorAlternatives => 'Alternativas de cores',
+  AccessibilityFeature.cameraComfort => 'Conforto de câmera',
+  AccessibilityFeature.playableWithoutVision => 'Jogável sem enxergar',
+  AccessibilityFeature.contrastControls => 'Controles de contraste',
+  AccessibilityFeature.customVolumeControls => 'Controles de volume independentes',
+  AccessibilityFeature.stereoSound => 'Som estéreo',
+  AccessibilityFeature.surroundSound => 'Som surround',
+  AccessibilityFeature.narratedMenus => 'Narração de menus',
+  AccessibilityFeature.noQuickTimeEvents => 'Jogável sem precisar de reação rápida',
+  AccessibilityFeature.keyboardOnly => 'Opção apenas com teclado',
+  AccessibilityFeature.mouseOnly => 'Opção apenas com mouse',
+  AccessibilityFeature.touchOnly => 'Opção apenas com toque',
+  AccessibilityFeature.chatSpeechToText => 'Transcrição da conversa por voz',
+  AccessibilityFeature.chatTextToSpeech => 'Leitura em voz alta do chat de texto',
+  AccessibilityFeature.playableAtOwnPace => 'Jogável no próprio ritmo',
+};
+
 class AccessibilityPanel extends StatelessWidget {
   const AccessibilityPanel({super.key, required this.accessibilityFeatures});
 
-  final List<String> accessibilityFeatures;
+  final List<AccessibilityFeature> accessibilityFeatures;
 
   @override
   Widget build(BuildContext context) {
@@ -298,7 +368,7 @@ class AccessibilityPanel extends StatelessWidget {
                         padding: EdgeInsets.only(top: 2),
                         child: Icon(LucideIcons.accessibility, size: 20, color: AppColors.primaryFocus),
                       ),
-                      Expanded(child: Text(feature, style: AppTextStyles.medium)),
+                      Expanded(child: Text(_describeAccessibilityFeature(feature), style: AppTextStyles.medium)),
                     ],
                   ),
               ],
@@ -307,8 +377,18 @@ class AccessibilityPanel extends StatelessWidget {
   }
 }
 
+typedef _LanguageColumn = ({String title, bool? Function(LanguageSupport language) supportOf});
+
+final List<_LanguageColumn> _languageColumns = [
+  (title: 'Interface', supportOf: (language) => language.hasInterface),
+  (title: 'Dublagem', supportOf: (language) => language.hasAudio),
+  (title: 'Legendas', supportOf: (language) => language.hasSubtitles),
+];
+
 /// Tabela de idiomas, com cabeçalhos de linha e coluna, para o leitor de tela
-/// anunciar "Português, Dublagem: Sim" ao navegar pelas células.
+/// anunciar "Português, Dublagem: Sim" ao navegar pelas células. Uma coluna
+/// que a Steam não informa para nenhum idioma não aparece, para o "—" não
+/// parecer um "não".
 class LanguagesPanel extends StatelessWidget {
   const LanguagesPanel({super.key, required this.languages});
 
@@ -316,18 +396,26 @@ class LanguagesPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final informedColumns = _languageColumns
+        .where((column) => languages.any((language) => column.supportOf(language) != null))
+        .toList();
     final headerStyle = AppTextStyles.small.withColor(AppColors.subtitle);
     Widget headerCell(String text, {bool isCentered = true}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
       child: Text(text, textAlign: isCentered ? TextAlign.center : TextAlign.left, style: headerStyle),
     );
-    Widget supportCell(bool isSupported, String column) => Semantics(
-      label: '$column: ${isSupported ? 'Sim' : 'Não'}',
+    Widget supportCell(bool? isSupported, String column) => Semantics(
+      label:
+          '$column: ${switch (isSupported) {
+            true => 'Sim',
+            false => 'Não',
+            null => 'não informado',
+          }}',
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Center(
-          child: isSupported
+          child: isSupported == true
               ? const Icon(LucideIcons.check, size: 20, color: AppColors.primaryFocus)
               : Text('—', style: AppTextStyles.small.withColor(AppColors.subtitle)),
         ),
@@ -337,11 +425,9 @@ class LanguagesPanel extends StatelessWidget {
     return SidePanel(
       title: 'Idiomas',
       child: Table(
-        columnWidths: const {
-          0: FlexColumnWidth(),
-          1: IntrinsicColumnWidth(),
-          2: IntrinsicColumnWidth(),
-          3: IntrinsicColumnWidth(),
+        columnWidths: {
+          0: const FlexColumnWidth(),
+          for (var index = 1; index <= informedColumns.length; index++) index: const IntrinsicColumnWidth(),
         },
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
         children: [
@@ -351,9 +437,7 @@ class LanguagesPanel extends StatelessWidget {
             ),
             children: [
               headerCell('Idioma', isCentered: false),
-              headerCell('Interface'),
-              headerCell('Dublagem'),
-              headerCell('Legendas'),
+              for (final column in informedColumns) headerCell(column.title),
             ],
           ),
           for (final (index, language) in languages.indexed)
@@ -368,9 +452,7 @@ class LanguagesPanel extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(language.language, style: AppTextStyles.small),
                 ),
-                supportCell(language.hasInterface, 'Interface'),
-                supportCell(language.hasAudio, 'Dublagem'),
-                supportCell(language.hasSubtitles, 'Legendas'),
+                for (final column in informedColumns) supportCell(column.supportOf(language), column.title),
               ],
             ),
         ],

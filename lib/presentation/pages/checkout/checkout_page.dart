@@ -6,7 +6,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/formatting/currency_format.dart';
 import '../../../domain/entities/game.dart';
+import '../../../domain/entities/money.dart';
 import '../../../domain/entities/order.dart';
+import '../../../domain/rules/stable_sort.dart';
 import '../../../domain/usecases/collection_usecases.dart';
 import '../../navigation/app_routes.dart';
 import '../../state/collections/collection_cubits.dart';
@@ -408,8 +410,8 @@ class _PurchaseConfirmationState extends State<_PurchaseConfirmation> {
                   children: [
                     orderDetail('Pedido', widget.order.id),
                     orderDetail('Pagamento', getPaymentMethodLabel(widget.order.paymentMethod)),
-                    // O total exibido é o que a API cobrou no pedido.
-                    orderDetail('Total', formatPriceInCents(widget.order.totalInCents)),
+                    // O total exibido é o que a API cobrou no pedido, um por moeda.
+                    orderDetail('Total', _formatOrderTotals(widget.order.totals)),
                   ],
                 ),
               ),
@@ -471,4 +473,21 @@ class _PurchaseConfirmationState extends State<_PurchaseConfirmation> {
       ],
     );
   }
+}
+
+/// "R$ 6,64", ou "R$ 6,64 + US$ 1,49" quando o pedido tem jogos em mais de
+/// uma moeda. A API manda as moedas na ordem do carrinho; o real vem primeiro,
+/// como no resumo do pedido.
+String _formatOrderTotals(List<MoneyAmount> totals) {
+  if (totals.isEmpty) {
+    return formatPriceInCents(0);
+  }
+  final realFirst = stableSorted(
+    totals,
+    (first, second) =>
+        (first.currencyCode == brazilianRealCode ? 0 : 1).compareTo(second.currencyCode == brazilianRealCode ? 0 : 1),
+  );
+  return realFirst
+      .map((total) => formatPriceInCents(total.amountInCents, currencyCode: total.currencyCode))
+      .join(' + ');
 }

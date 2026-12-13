@@ -22,5 +22,5 @@ abstract interface class GameRepository {
 abstract interface class GenreRepository {
   List<Genre> getGenres();
 
-  Genre? findGenre(String genreId);
+  Genre? findGenre(String genreSlug);
 }

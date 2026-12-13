@@ -13,6 +13,7 @@ class Game extends Equatable {
     required this.priceInCents,
     required this.currentPriceInCents,
     required this.discountPercent,
+    required this.currencyCode,
     required this.coverImageUrl,
   });
 
@@ -23,8 +24,8 @@ class Game extends Equatable {
   final String developer;
   final List<Genre> genres;
 
-  /// Preço cheio, sem desconto, em centavos de real (centavos evitam erros de
-  /// arredondamento). Nulo quando a loja não informa o preço em reais.
+  /// Preço cheio, sem desconto, em centavos de [currencyCode] (centavos evitam
+  /// erros de arredondamento). Nulo quando a loja não informa o preço.
   final int? priceInCents;
 
   /// Preço a pagar hoje, já com o desconto, em centavos. Nulo junto com o preço cheio.
@@ -33,13 +34,18 @@ class Game extends Equatable {
   /// Desconto de 0 a 100. Zero significa que o jogo está sem promoção.
   final int discountPercent;
 
+  /// Moeda dos dois preços (código ISO 4217). Quase sempre "BRL", o preço da
+  /// Steam brasileira. Sem ele, a API usa o preço da CheapShark, em dólar, e
+  /// não converte para o real.
+  final String currencyCode;
+
   /// Capa horizontal da Steam (460 × 215). Nula quando a loja não tem imagem.
   final String? coverImageUrl;
 
   String get genreNames => genres.map((genre) => genre.name).join(' · ');
 
   @override
-  List<Object?> get props => [id, title, priceInCents, currentPriceInCents, discountPercent];
+  List<Object?> get props => [id, title, priceInCents, currentPriceInCents, discountPercent, currencyCode];
 }
 
 /// Jogo com marcadores, distribuidora e capturas de tela, para as vitrines da
@@ -54,6 +60,7 @@ class GameShowcase extends Game {
     required super.priceInCents,
     required super.currentPriceInCents,
     required super.discountPercent,
+    required super.currencyCode,
     required super.coverImageUrl,
     required this.tags,
     required this.publisher,
@@ -85,19 +92,109 @@ enum Platform {
   }
 }
 
+/// Recursos que a API reconhece nas categorias da Steam de cada jogo.
 enum GameFeature {
+  // Modos de jogo
   singlePlayer('single-player'),
-  onlineMultiplayer('online-multiplayer'),
+  multiplayer('multiplayer'),
+  massivelyMultiplayer('mmo'),
+  playerVersusPlayer('pvp'),
+  onlinePlayerVersusPlayer('online-pvp'),
+  lanPlayerVersusPlayer('lan-pvp'),
+  splitScreenPlayerVersusPlayer('split-screen-pvp'),
   coOp('co-op'),
-  achievements('achievements'),
-  controllerSupport('controller-support'),
-  cloudSaves('cloud-saves');
+  onlineCoOp('online-co-op'),
+  lanCoOp('lan-co-op'),
+  splitScreenCoOp('split-screen-co-op'),
+  splitScreen('split-screen'),
+  crossPlatformMultiplayer('cross-platform-multiplayer'),
 
-  const GameFeature(this.apiValue);
+  // Controle
+  partialControllerSupport('controller-enabled'),
+  fullControllerSupport('full-controller-support'),
+
+  // Recursos da Steam
+  achievements('achievements'),
+  cloudSaves('cloud-saves'),
+  leaderboards('leaderboards'),
+  tradingCards('trading-cards'),
+  steamWorkshop('steam-workshop'),
+  steamChinaWorkshop('steam-china-workshop'),
+  familySharing('family-sharing'),
+  remotePlayOnPhone('remote-play-phone'),
+  remotePlayOnTablet('remote-play-tablet'),
+  remotePlayOnTv('remote-play-tv'),
+  remotePlayTogether('remote-play-together'),
+  asyncGameNotifications('async-game-notifications'),
+  steamTimeline('steam-timeline'),
+
+  // Outros recursos
+  valveAntiCheat('vac-enabled'),
+  statistics('steam-statistics'),
+  sourceSdk('source-sdk'),
+  levelEditor('level-editor'),
+  commentary('commentary'),
+  inAppPurchases('in-app-purchases'),
+  highQualityAudio('high-quality-audio'),
+  hdr('hdr'),
+
+  // Realidade virtual. A Steam tem duas categorias com o mesmo sentido
+  // ("VR Support", antiga, e "VR Supported"); a Can mostra uma só.
+  vrSupport('vr-supported', legacyApiValue: 'vr-support'),
+  vrOnly('vr-only'),
+  trackedMotionControllers('tracked-motion-controller'),
+  steamVrCollectibles('steamvr-collectibles');
+
+  const GameFeature(this.apiValue, {this.legacyApiValue});
+
+  final String apiValue;
+  final String? legacyApiValue;
+
+  static GameFeature? fromApiValue(String value) {
+    for (final feature in values) {
+      if (feature.apiValue == value || feature.legacyApiValue == value) {
+        return feature;
+      }
+    }
+    return null;
+  }
+}
+
+/// Recursos de acessibilidade que a API reconhece nas categorias da Steam.
+enum AccessibilityFeature {
+  // Jogabilidade
+  adjustableDifficulty('adjustable-difficulty'),
+  saveAnytime('save-anytime'),
+
+  // Visual
+  adjustableTextSize('adjustable-text-size'),
+  subtitleOptions('subtitle-options'),
+  closedCaptions('captions'),
+  colorAlternatives('color-alternatives'),
+  cameraComfort('camera-comfort'),
+  playableWithoutVision('playable-without-vision'),
+  contrastControls('contrast-controls'),
+
+  // Áudio
+  customVolumeControls('custom-volume-controls'),
+  stereoSound('stereo-sound'),
+  surroundSound('surround-sound'),
+  narratedMenus('narrated-game-menus'),
+
+  // Entrada
+  noQuickTimeEvents('no-quick-time-events'),
+  keyboardOnly('keyboard-only'),
+  mouseOnly('mouse-only'),
+  touchOnly('touch-only'),
+  chatSpeechToText('chat-speech-to-text'),
+  chatTextToSpeech('chat-text-to-speech'),
+  playableAtOwnPace('playable-at-own-pace');
+
+  const AccessibilityFeature(this.apiValue);
 
   final String apiValue;
 
-  static GameFeature? fromApiValue(String value) {
+  static AccessibilityFeature? fromApiValue(String value) {
     for (final feature in values) {
       if (feature.apiValue == value) {
         return feature;
@@ -107,9 +204,11 @@ enum GameFeature {
   }
 }
 
-/// Faixas da Classificação Indicativa brasileira.
+/// Faixas da Classificação Indicativa brasileira. A de 6 anos foi criada pela
+/// Portaria MJSP nº 1.048/2025, entre "Livre" e 10 anos.
 enum AgeRating {
   free('L'),
+  six('6'),
   ten('10'),
   twelve('12'),
   fourteen('14'),
@@ -118,12 +217,14 @@ enum AgeRating {
 
   const AgeRating(this.label);
 
-  /// O que aparece no selo: "L", "10", "12"...
+  /// O que aparece no selo: "L", "6", "10"...
   final String label;
 
+  /// A Steam escreve o "Livre" em minúscula ("l").
   static AgeRating? fromApiValue(String? value) {
+    final normalizedValue = value?.trim().toUpperCase();
     for (final rating in values) {
-      if (rating.label == value) {
+      if (rating.label == normalizedValue) {
         return rating;
       }
     }
@@ -141,6 +242,8 @@ class GameAboutSection extends Equatable {
   List<Object?> get props => [title, text];
 }
 
+/// Cada suporte é nulo quando a Steam não informa. Hoje ela só marca os
+/// idiomas com dublagem completa; interface e legendas ficam sem informação.
 class LanguageSupport extends Equatable {
   const LanguageSupport({
     required this.language,
@@ -150,44 +253,42 @@ class LanguageSupport extends Equatable {
   });
 
   final String language;
-  final bool hasInterface;
-  final bool hasAudio;
-  final bool hasSubtitles;
+  final bool? hasInterface;
+  final bool? hasAudio;
+  final bool? hasSubtitles;
 
   @override
   List<Object?> get props => [language, hasInterface, hasAudio, hasSubtitles];
 }
 
-/// Cada campo fica vazio quando a Steam não informa aquele item.
-class SystemRequirements extends Equatable {
-  const SystemRequirements({
-    required this.operatingSystem,
-    required this.processor,
-    required this.memory,
-    required this.graphics,
-    required this.storage,
-  });
+/// Um item dos requisitos, como "Memória: 8 GB de RAM". Observações soltas da
+/// Steam ("Requer um processador de 64 bits") vêm com o rótulo vazio.
+class RequirementItem extends Equatable {
+  const RequirementItem({required this.label, required this.value});
 
-  static const SystemRequirements empty = SystemRequirements(
-    operatingSystem: '',
-    processor: '',
-    memory: '',
-    graphics: '',
-    storage: '',
-  );
-
-  final String operatingSystem;
-  final String processor;
-  final String memory;
-  final String graphics;
-  final String storage;
+  final String label;
+  final String value;
 
   @override
-  List<Object?> get props => [operatingSystem, processor, memory, graphics, storage];
+  List<Object?> get props => [label, value];
 }
 
-// A interface não mostra data de lançamento nem análises: a API não consegue
-// ler a maioria das datas da Steam e não traz as análises na rota de cada jogo.
+/// Requisitos mínimos e recomendados de uma plataforma. Uma lista fica vazia
+/// quando a Steam não informa aqueles requisitos.
+class PlatformRequirements extends Equatable {
+  const PlatformRequirements({required this.platform, required this.minimum, required this.recommended});
+
+  final Platform platform;
+  final List<RequirementItem> minimum;
+  final List<RequirementItem> recommended;
+
+  @override
+  List<Object?> get props => [platform, minimum, recommended];
+}
+
+// A API agora traz a data de lançamento e o resumo das análises, mas a
+// interface ainda não os mostra: o site da Can tirou essas informações quando
+// passou a usar a API, e o app segue a mesma interface do site.
 
 /// Dados extras que só a página do jogo usa (vêm de GET /games/:id).
 class GameDetails extends GameShowcase {
@@ -200,6 +301,7 @@ class GameDetails extends GameShowcase {
     required super.priceInCents,
     required super.currentPriceInCents,
     required super.discountPercent,
+    required super.currencyCode,
     required super.coverImageUrl,
     required super.tags,
     required super.publisher,
@@ -211,19 +313,19 @@ class GameDetails extends GameShowcase {
     required this.languages,
     required this.ageRating,
     required this.ageRatingDescriptors,
-    required this.minimumRequirements,
-    required this.recommendedRequirements,
+    required this.systemRequirements,
   });
 
   final List<GameAboutSection> aboutSections;
   final List<Platform> platforms;
   final List<GameFeature> features;
-  final List<String> accessibilityFeatures;
+  final List<AccessibilityFeature> accessibilityFeatures;
   final List<LanguageSupport> languages;
 
   /// Nula quando o jogo não tem Classificação Indicativa brasileira informada.
   final AgeRating? ageRating;
   final List<String> ageRatingDescriptors;
-  final SystemRequirements minimumRequirements;
-  final SystemRequirements recommendedRequirements;
+
+  /// Só as plataformas com algum requisito informado, na ordem Windows, macOS e Linux.
+  final List<PlatformRequirements> systemRequirements;
 }

@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/formatting/currency_format.dart';
 import '../../../core/formatting/text_format.dart';
 import '../../../domain/entities/game.dart';
 import '../../../domain/rules/game_availability.dart';
+import '../../../domain/rules/pricing.dart';
 import '../../navigation/app_routes.dart';
 import '../../state/collections/collection_cubits.dart';
 import '../../state/session/session_cubit.dart';
@@ -180,7 +182,17 @@ class _PurchaseBoxState extends State<PurchaseBox> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'A loja não informou o preço em reais deste jogo, então ele ainda não pode ser comprado.',
+                'A loja não informou o preço deste jogo, então ele ainda não pode ser comprado.',
+                style: AppTextStyles.medium,
+              ),
+            )
+          // Sem o preço da Steam brasileira, a API usa o da CheapShark, em
+          // dólar, e cobra sem converter: a pessoa precisa saber disso antes.
+          else if (!isPricedInReais(_game))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Este jogo é vendido em ${describeCurrency(_game.currencyCode)}, sem conversão para o real.',
                 style: AppTextStyles.medium,
               ),
             ),

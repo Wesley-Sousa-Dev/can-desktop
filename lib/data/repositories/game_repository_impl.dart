@@ -38,7 +38,7 @@ class _TimedCache<T> {
 // Catálogo da loja: cada método corresponde a uma rota de jogos da Can Games
 // API, que reúne as ofertas da CheapShark e os dados da Steam.
 //   getStoreCatalog      → GET /games?limit=60 (jogos em promoção)
-//   getShowcasesByGenre  → GET /games?genre=:id
+//   getShowcasesByGenre  → GET /games?genre=:id (id do gênero na Steam)
 //   searchCatalog        → GET /games?search=:termo&onSale=false
 //   getGameDetails       → GET /games/:id
 //
@@ -77,7 +77,7 @@ class GameRepositoryImpl implements GameRepository {
 
   @override
   Future<List<GameShowcase>> getShowcasesByGenre(GenreId genreId) {
-    return _fetchGameList({'genre': genreId.apiValue, 'limit': '$_catalogPageSize'});
+    return _fetchGameList({'genre': genreId.steamGenreId, 'limit': '$_catalogPageSize'});
   }
 
   @override
@@ -118,8 +118,8 @@ class GenreRepositoryImpl implements GenreRepository {
   List<Genre> getGenres() => canGenres.values.toList();
 
   @override
-  Genre? findGenre(String genreId) {
-    final id = GenreId.fromApiValue(genreId);
+  Genre? findGenre(String genreSlug) {
+    final id = GenreId.fromSlug(genreSlug);
     return id == null ? null : canGenres[id];
   }
 }

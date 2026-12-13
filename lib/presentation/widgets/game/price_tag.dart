@@ -6,7 +6,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_shadows.dart';
 import '../../theme/app_text_styles.dart';
 
-/// Preço com desconto, "Gratuito" ou "Preço indisponível".
+/// Preço com desconto, "Gratuito" ou "Preço indisponível", na moeda do jogo.
 class PriceTag extends StatelessWidget {
   const PriceTag({super.key, required this.game});
 
@@ -24,12 +24,12 @@ class PriceTag extends StatelessWidget {
       return Text('Gratuito', style: AppTextStyles.medium.emphasized);
     }
 
-    final formattedCurrentPrice = formatPriceInCents(currentPriceInCents);
+    final formattedCurrentPrice = formatPriceInCents(currentPriceInCents, currencyCode: game.currencyCode);
     if (game.discountPercent == 0 || currentPriceInCents >= priceInCents) {
       return Text(formattedCurrentPrice, style: AppTextStyles.medium.emphasized);
     }
 
-    final formattedFullPrice = formatPriceInCents(priceInCents);
+    final formattedFullPrice = formatPriceInCents(priceInCents, currencyCode: game.currencyCode);
     // O leitor de tela não anuncia o riscado, então ouve a frase completa.
     return Semantics(
       label: 'Desconto de ${game.discountPercent}%: de $formattedFullPrice por $formattedCurrentPrice.',

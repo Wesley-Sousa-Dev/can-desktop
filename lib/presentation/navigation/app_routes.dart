@@ -16,7 +16,7 @@ abstract final class AppRoutes {
 
   static String game(String gameId) => '/games/$gameId';
 
-  static String genre(GenreId genreId) => '/genres/${genreId.apiValue}';
+  static String genre(GenreId genreId) => '/genres/${genreId.slug}';
 
   /// Seção da loja para os atalhos da barra (Destaques, Ofertas...).
   static String storeSection(StoreSection section) => '$store?section=${section.name}';
@@ -24,7 +24,7 @@ abstract final class AppRoutes {
   static String searchFor({String searchTerm = '', List<GenreId> genreIds = const []}) {
     final query = <String, String>{
       if (searchTerm.trim().isNotEmpty) 'q': searchTerm.trim(),
-      if (genreIds.isNotEmpty) 'genre': genreIds.map((genreId) => genreId.apiValue).join(','),
+      if (genreIds.isNotEmpty) 'genre': genreIds.map((genreId) => genreId.slug).join(','),
     };
     return query.isEmpty ? search : Uri(path: search, queryParameters: query).toString();
   }

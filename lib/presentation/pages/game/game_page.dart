@@ -54,8 +54,6 @@ class _GameContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final game = pageData.game;
     final isLargeWindow = context.isLargeWindow;
-    final hasRequirements =
-        hasAnyRequirement(game.minimumRequirements) || hasAnyRequirement(game.recommendedRequirements);
 
     final gallery = MediaGallery(gameTitle: game.title, screenshotUrls: game.screenshotUrls);
     final summary = GameSummary(game: game);
@@ -66,11 +64,7 @@ class _GameContent extends StatelessWidget {
       children: [
         PurchaseBox(game: game, purchaseOption: pageData.purchaseOption),
         if (game.aboutSections.isNotEmpty) AboutSection(sections: game.aboutSections),
-        if (hasRequirements)
-          SystemRequirementsSection(
-            minimumRequirements: game.minimumRequirements,
-            recommendedRequirements: game.recommendedRequirements,
-          ),
+        if (game.systemRequirements.isNotEmpty) SystemRequirementsSection(requirements: game.systemRequirements),
       ],
     );
 

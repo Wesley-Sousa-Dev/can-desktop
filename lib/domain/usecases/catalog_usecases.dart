@@ -62,8 +62,8 @@ class GetGenreCatalog {
   final GenreRepository _genreRepository;
 
   /// Nulo quando o gênero não existe, para a tela mostrar o 404.
-  Future<GenreCatalog?> call(String genreId) async {
-    final genre = _genreRepository.findGenre(genreId);
+  Future<GenreCatalog?> call(String genreSlug) async {
+    final genre = _genreRepository.findGenre(genreSlug);
     if (genre == null) {
       return null;
     }

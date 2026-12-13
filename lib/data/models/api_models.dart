@@ -31,7 +31,10 @@ double? readNullableDouble(JsonMap json, String key) {
   return value is num ? value.toDouble() : null;
 }
 
-bool readBool(JsonMap json, String key) => json[key] == true;
+bool? readNullableBool(JsonMap json, String key) {
+  final value = json[key];
+  return value is bool ? value : null;
+}
 
 List<String> readStringList(JsonMap json, String key) {
   final value = json[key];
@@ -117,7 +120,8 @@ class ApiGameModel {
   final String developer;
   final List<ApiGenreModel> genres;
 
-  /// Preço a pagar, já com desconto, em centavos de real. Nulo quando a fonte não traz o preço em reais.
+  /// Preço a pagar, já com desconto, em centavos da moeda de [price]. Vem da
+  /// Steam em reais; sem ele, da CheapShark em dólares (sem conversão).
   final int? priceInCents;
   final int discountPercent;
   final String? coverImageUrl;
@@ -149,42 +153,36 @@ class ApiLanguageSupportModel {
   factory ApiLanguageSupportModel.fromJson(JsonMap json) {
     return ApiLanguageSupportModel(
       language: readString(json, 'language'),
-      hasInterface: readBool(json, 'hasInterface'),
-      hasAudio: readBool(json, 'hasAudio'),
-      hasSubtitles: readBool(json, 'hasSubtitles'),
+      hasInterface: readNullableBool(json, 'hasInterface'),
+      hasAudio: readNullableBool(json, 'hasAudio'),
+      hasSubtitles: readNullableBool(json, 'hasSubtitles'),
     );
   }
 
   final String language;
-  final bool hasInterface;
-  final bool hasAudio;
-  final bool hasSubtitles;
+
+  /// Nulo quando a Steam não informa. Hoje ela só marca a dublagem completa.
+  final bool? hasInterface;
+  final bool? hasAudio;
+  final bool? hasSubtitles;
 }
 
-class ApiSystemRequirementsModel {
-  const ApiSystemRequirementsModel({
-    required this.operatingSystem,
-    required this.processor,
-    required this.memory,
-    required this.graphics,
-    required this.storage,
-  });
+/// Requisitos de uma plataforma como texto, já sem o HTML da Steam: um item
+/// por linha, quase sempre no formato "Rótulo: valor". Vazio quando a Steam não informa.
+class ApiPlatformRequirementsModel {
+  const ApiPlatformRequirementsModel({required this.minimum, required this.recommended});
 
-  factory ApiSystemRequirementsModel.fromJson(JsonMap json) {
-    return ApiSystemRequirementsModel(
-      operatingSystem: readString(json, 'operatingSystem'),
-      processor: readString(json, 'processor'),
-      memory: readString(json, 'memory'),
-      graphics: readString(json, 'graphics'),
-      storage: readString(json, 'storage'),
+  /// [platformName] é o trecho da chave da API: "Windows", "Mac" ou "Linux"
+  /// (minimumWindowsRequirements, recommendedMacRequirements...).
+  factory ApiPlatformRequirementsModel.fromJson(JsonMap json, String platformName) {
+    return ApiPlatformRequirementsModel(
+      minimum: readString(json, 'minimum${platformName}Requirements'),
+      recommended: readString(json, 'recommended${platformName}Requirements'),
     );
   }
 
-  final String operatingSystem;
-  final String processor;
-  final String memory;
-  final String graphics;
-  final String storage;
+  final String minimum;
+  final String recommended;
 }
 
 class ApiGameDetailsModel {
@@ -197,8 +195,9 @@ class ApiGameDetailsModel {
     required this.languages,
     required this.ageRating,
     required this.ageRatingDescriptors,
-    required this.minimumRequirements,
-    required this.recommendedRequirements,
+    required this.windowsRequirements,
+    required this.macRequirements,
+    required this.linuxRequirements,
   });
 
   factory ApiGameDetailsModel.fromJson(JsonMap json) {
@@ -211,8 +210,9 @@ class ApiGameDetailsModel {
       languages: readObjectList(json, 'languages').map(ApiLanguageSupportModel.fromJson).toList(),
       ageRating: readNullableString(json, 'ageRating'),
       ageRatingDescriptors: readStringList(json, 'ageRatingDescriptors'),
-      minimumRequirements: ApiSystemRequirementsModel.fromJson(readObject(json, 'minimumRequirements')),
-      recommendedRequirements: ApiSystemRequirementsModel.fromJson(readObject(json, 'recommendedRequirements')),
+      windowsRequirements: ApiPlatformRequirementsModel.fromJson(json, 'Windows'),
+      macRequirements: ApiPlatformRequirementsModel.fromJson(json, 'Mac'),
+      linuxRequirements: ApiPlatformRequirementsModel.fromJson(json, 'Linux'),
     );
   }
 
@@ -222,10 +222,13 @@ class ApiGameDetailsModel {
   final List<String> features;
   final List<String> accessibilityFeatures;
   final List<ApiLanguageSupportModel> languages;
+
+  /// Classificação do DEJUS informada pela Steam: "l" (livre), "6", "10"...
   final String? ageRating;
   final List<String> ageRatingDescriptors;
-  final ApiSystemRequirementsModel minimumRequirements;
-  final ApiSystemRequirementsModel recommendedRequirements;
+  final ApiPlatformRequirementsModel windowsRequirements;
+  final ApiPlatformRequirementsModel macRequirements;
+  final ApiPlatformRequirementsModel linuxRequirements;
 }
 
 class ApiCollectionEntryModel {
@@ -244,13 +247,24 @@ class ApiCollectionEntryModel {
   final String? lastPlayedAt;
 }
 
+class ApiOrderTotalModel {
+  const ApiOrderTotalModel({required this.currency, required this.totalInCents});
+
+  factory ApiOrderTotalModel.fromJson(JsonMap json) {
+    return ApiOrderTotalModel(currency: readString(json, 'currency'), totalInCents: readInt(json, 'totalInCents'));
+  }
+
+  final String currency;
+  final int totalInCents;
+}
+
 class ApiOrderModel {
   const ApiOrderModel({
     required this.id,
     required this.gameIds,
     required this.paymentMethod,
     required this.createdAt,
-    required this.total,
+    required this.totalsByCurrency,
   });
 
   factory ApiOrderModel.fromJson(JsonMap json) {
@@ -259,7 +273,7 @@ class ApiOrderModel {
       gameIds: readStringList(json, 'gameIds'),
       paymentMethod: readString(json, 'paymentMethod'),
       createdAt: readString(json, 'createdAt'),
-      total: readNullableDouble(json, 'total') ?? 0,
+      totalsByCurrency: readObjectList(json, 'totalsByCurrency').map(ApiOrderTotalModel.fromJson).toList(),
     );
   }
 
@@ -268,6 +282,7 @@ class ApiOrderModel {
   final String paymentMethod;
   final String createdAt;
 
-  /// Total em reais (não em centavos).
-  final double total;
+  /// Um total por moeda do carrinho, sem conversão. Os campos "total" e
+  /// "currency" da API ficam nulos quando há mais de uma moeda, então a Can não os usa.
+  final List<ApiOrderTotalModel> totalsByCurrency;
 }

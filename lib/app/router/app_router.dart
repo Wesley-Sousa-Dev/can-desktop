@@ -54,7 +54,7 @@ List<GenreId> _parseGenreIds(String? value) {
   if (value == null || value.isEmpty) {
     return const [];
   }
-  return [for (final genreId in value.split(',')) ?GenreId.fromApiValue(genreId)];
+  return [for (final genreId in value.split(',')) ?GenreId.fromSlug(genreId)];
 }
 
 /// As rotas da Can, com os mesmos caminhos do site. Cada rota monta o estado

@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'money.dart';
+
 enum PaymentMethod {
   creditCard('credit-card'),
   debitCard('debit-card'),
@@ -39,7 +41,7 @@ class Order extends Equatable {
     required this.gameIds,
     required this.paymentMethod,
     required this.createdAt,
-    required this.totalInCents,
+    required this.totals,
   });
 
   /// Código curto para a pessoa citar no suporte, como "CAN-M3X9K2".
@@ -48,9 +50,10 @@ class Order extends Equatable {
   final PaymentMethod paymentMethod;
   final String createdAt;
 
-  /// Total cobrado, calculado pela API com os preços guardados no carrinho.
-  final int totalInCents;
+  /// Total cobrado em cada moeda do carrinho, calculado pela API com os preços
+  /// guardados nele. Ela não converte moedas: um pedido só em reais tem um item.
+  final List<MoneyAmount> totals;
 
   @override
-  List<Object?> get props => [id, gameIds, paymentMethod, createdAt, totalInCents];
+  List<Object?> get props => [id, gameIds, paymentMethod, createdAt, totals];
 }

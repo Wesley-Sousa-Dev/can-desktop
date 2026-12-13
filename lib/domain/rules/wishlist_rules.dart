@@ -99,8 +99,10 @@ int _compareWishlistItems(WishlistItem first, WishlistItem second, WishlistSortO
   return switch (sortOrder) {
     WishlistSortOrder.custom => first.position.compareTo(second.position),
     WishlistSortOrder.name => compareInPortuguese(first.game.title, second.game.title),
-    // Jogo sem preço vale "infinito" e vai para o fim; dois sem preço empatam.
-    WishlistSortOrder.lowestPrice => getCurrentPriceInCents(first.game).compareTo(getCurrentPriceInCents(second.game)),
+    // Jogo sem preço em reais vale "infinito" e vai para o fim; dois assim empatam.
+    WishlistSortOrder.lowestPrice => getComparablePriceInCents(
+      first.game,
+    ).compareTo(getComparablePriceInCents(second.game)),
     WishlistSortOrder.biggestDiscount => second.game.discountPercent.compareTo(first.game.discountPercent),
     WishlistSortOrder.recentlyAdded => second.addedAt.compareTo(first.addedAt),
   };
