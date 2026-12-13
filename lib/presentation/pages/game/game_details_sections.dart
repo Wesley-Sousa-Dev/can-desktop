@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/formatting/date_format.dart';
 import '../../../domain/entities/game.dart';
 import '../../../domain/rules/age_rating.dart';
+import '../../../domain/rules/release_and_reviews.dart';
 import '../../navigation/app_routes.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_shadows.dart';
@@ -11,6 +13,7 @@ import '../../theme/app_text_styles.dart';
 import '../../theme/breakpoints.dart';
 import '../../widgets/game/game_card.dart';
 import '../../widgets/game/game_cover.dart';
+import '../../widgets/game/review_summary_text.dart';
 import '../../widgets/ui/badges.dart';
 import '../../widgets/ui/buttons.dart';
 import '../../widgets/ui/can_tab_bar.dart';
@@ -32,6 +35,10 @@ class GameSummary extends StatelessWidget {
         Expanded(child: value),
       ],
     );
+
+    final releaseDate = game.releaseDate;
+    final reviewSummary = game.reviewSummary;
+    final isReleased = isGameReleased(game);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -55,6 +62,25 @@ class GameSummary extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
+              summaryRow(
+                'Análises',
+                reviewSummary == null
+                    ? Text(describeMissingReviews(game), style: AppTextStyles.small.withColor(AppColors.subtitle))
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ReviewSummaryText(reviewSummary: reviewSummary, countSuffix: ''),
+                          Text(
+                            '${reviewSummary.positivePercent}% das análises são positivas',
+                            style: AppTextStyles.small.withColor(AppColors.subtitle),
+                          ),
+                        ],
+                      ),
+              ),
+              summaryRow(
+                isReleased ? 'Lançamento' : 'Lançamento previsto',
+                Text(releaseDate == null ? 'Não informado' : formatLongDate(releaseDate), style: AppTextStyles.small),
+              ),
               summaryRow(
                 'Desenvolvedora',
                 Text(game.developer.isEmpty ? 'Não informada' : game.developer, style: AppTextStyles.small),

@@ -78,6 +78,20 @@ class ApiPriceModel {
   final String currency;
 }
 
+class ApiReviewSummaryModel {
+  const ApiReviewSummaryModel({required this.positivePercent, required this.totalReviews});
+
+  factory ApiReviewSummaryModel.fromJson(JsonMap json) {
+    return ApiReviewSummaryModel(
+      positivePercent: readNullableInt(json, 'positivePercent'),
+      totalReviews: readNullableInt(json, 'totalReviews'),
+    );
+  }
+
+  final int? positivePercent;
+  final int? totalReviews;
+}
+
 class ApiGameModel {
   const ApiGameModel({
     required this.id,
@@ -93,6 +107,8 @@ class ApiGameModel {
     required this.publisher,
     required this.screenshotUrls,
     required this.price,
+    required this.releaseDate,
+    required this.reviewSummary,
   });
 
   factory ApiGameModel.fromJson(JsonMap json) {
@@ -110,6 +126,10 @@ class ApiGameModel {
       publisher: readString(json, 'publisher'),
       screenshotUrls: readStringList(json, 'screenshotUrls'),
       price: ApiPriceModel.fromJson(readObject(json, 'price')),
+      releaseDate: readString(json, 'releaseDate'),
+      reviewSummary: json['reviewSummary'] is JsonMap
+          ? ApiReviewSummaryModel.fromJson(json['reviewSummary']! as JsonMap)
+          : null,
     );
   }
 
@@ -129,6 +149,12 @@ class ApiGameModel {
   final String publisher;
   final List<String> screenshotUrls;
   final ApiPriceModel price;
+
+  /// "2011-08-02", ou vazio quando a API não consegue ler a data da Steam.
+  final String releaseDate;
+
+  /// Nulo quando a CheapShark não traz as análises da Steam.
+  final ApiReviewSummaryModel? reviewSummary;
 }
 
 class ApiAboutSectionModel {

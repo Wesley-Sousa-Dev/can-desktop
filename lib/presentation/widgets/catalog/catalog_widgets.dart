@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/formatting/date_format.dart';
 import '../../../domain/entities/game.dart';
 import '../../../domain/entities/genre.dart';
 import '../../../domain/rules/catalog_rules.dart';
 import '../../../domain/rules/pricing.dart';
+import '../../../domain/rules/release_and_reviews.dart';
 import '../../navigation/app_routes.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_shadows.dart';
@@ -14,6 +16,7 @@ import '../../theme/breakpoints.dart';
 import '../forms/form_fields.dart';
 import '../game/game_cover.dart';
 import '../game/price_tag.dart';
+import '../game/review_summary_text.dart';
 import '../ui/badges.dart';
 import '../ui/buttons.dart';
 import '../ui/pressable.dart';
@@ -308,6 +311,13 @@ class GameShowcaseRow extends StatelessWidget {
                             ),
                           ),
                           detailRow(
+                            isGameReleased(game) ? 'Lançamento' : 'Lançamento previsto',
+                            Text(
+                              game.releaseDate == null ? 'Não informado' : formatShortDate(game.releaseDate!),
+                              style: AppTextStyles.small,
+                            ),
+                          ),
+                          detailRow(
                             'Desenvolvido por',
                             Text(game.developer.isEmpty ? 'Não informado' : game.developer, style: AppTextStyles.small),
                           ),
@@ -317,6 +327,10 @@ class GameShowcaseRow extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (game.reviewSummary != null)
+                        ReviewSummaryText(reviewSummary: game.reviewSummary!)
+                      else
+                        Text(describeMissingReviews(game), style: AppTextStyles.small.withColor(AppColors.subtitle)),
                     ],
                   ),
                 ),

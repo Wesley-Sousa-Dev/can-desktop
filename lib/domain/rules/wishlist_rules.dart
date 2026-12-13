@@ -4,6 +4,7 @@ import '../../core/formatting/text_format.dart';
 import '../entities/collection_entry.dart';
 import '../entities/game.dart';
 import 'pricing.dart';
+import 'release_and_reviews.dart';
 import 'stable_sort.dart';
 
 // Regras da lista de desejos: montar os itens, buscar, filtrar e ordenar.
@@ -26,7 +27,9 @@ enum WishlistSortOrder {
   name('Nome (A a Z)'),
   lowestPrice('Menor preço'),
   biggestDiscount('Maior desconto'),
-  recentlyAdded('Adicionados recentemente');
+  recentlyAdded('Adicionados recentemente'),
+  newestRelease('Lançamento mais recente'),
+  bestReviews('Melhores análises');
 
   const WishlistSortOrder(this.label);
 
@@ -105,6 +108,8 @@ int _compareWishlistItems(WishlistItem first, WishlistItem second, WishlistSortO
     ).compareTo(getComparablePriceInCents(second.game)),
     WishlistSortOrder.biggestDiscount => second.game.discountPercent.compareTo(first.game.discountPercent),
     WishlistSortOrder.recentlyAdded => second.addedAt.compareTo(first.addedAt),
+    WishlistSortOrder.newestRelease => compareByNewestRelease(first.game, second.game),
+    WishlistSortOrder.bestReviews => compareByBestReviews(first.game, second.game),
   };
 }
 

@@ -82,6 +82,30 @@ void main() {
     expect(game.genres.first.name, 'Ação');
   });
 
+  test('lê a data de lançamento e o resumo das análises', () {
+    final game = toGameShowcase(
+      ApiGameModel.fromJson({
+        ..._apiGame(),
+        'releaseDate': '2011-08-02',
+        'reviewSummary': {'positivePercent': 91, 'totalReviews': 13261},
+      }),
+    );
+    expect(game.releaseDate, '2011-08-02');
+    expect(game.reviewSummary, const ReviewSummary(positivePercent: 91, totalReviews: 13261));
+  });
+
+  test('data que a API não leu e análises sem nenhuma avaliação ficam nulas', () {
+    final game = toGameShowcase(
+      ApiGameModel.fromJson({
+        ..._apiGame(),
+        'releaseDate': '',
+        'reviewSummary': {'positivePercent': 0, 'totalReviews': 0},
+      }),
+    );
+    expect(game.releaseDate, isNull);
+    expect(game.reviewSummary, isNull);
+  });
+
   test('campos que faltam viram vazios, e não erros', () {
     final game = toGameShowcase(ApiGameModel.fromJson(const {'id': '1', 'title': 'Sem dados'}));
     expect(game.tags, isEmpty);

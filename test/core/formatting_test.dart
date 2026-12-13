@@ -22,6 +22,11 @@ void main() {
       expect(names, ['Ágata', 'Banana', 'Zebra']);
     });
 
+    test('contagens com separador de milhar', () {
+      expect(formatCount(13261), '13.261');
+      expect(formatCount(7), '7');
+    });
+
     test('iniciais do primeiro e do último nome', () {
       expect(getInitials('Maria da Silva'), 'MS');
       expect(getInitials(''), '?');
@@ -31,6 +36,7 @@ void main() {
   group('datas', () {
     test('data sem horário não volta um dia no fuso do Brasil', () {
       expect(formatLongDate('2000-05-10'), '10 de maio de 2000');
+      expect(formatShortDate('2011-08-02'), '2 de ago. de 2011');
     });
 
     test('última semana aparece como data relativa', () {

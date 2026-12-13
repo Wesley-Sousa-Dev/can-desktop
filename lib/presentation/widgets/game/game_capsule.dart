@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/formatting/date_format.dart';
 import '../../../core/formatting/text_format.dart';
 import '../../../domain/entities/game.dart';
+import '../../../domain/rules/release_and_reviews.dart';
 import '../../navigation/app_routes.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_shadows.dart';
@@ -16,6 +18,7 @@ import '../ui/badges.dart';
 import '../ui/pressable.dart';
 import 'game_cover.dart';
 import 'price_tag.dart';
+import 'review_summary_text.dart';
 
 /// Quanto da grade a cápsula ocupa: metade, um terço ou um quarto.
 enum GameCapsuleSize { large, medium, small }
@@ -35,13 +38,16 @@ String _describeExpandedContent(GameShowcase game) {
   final sentences = <String>[
     if (game.genres.isNotEmpty) 'Gêneros: ${formatConjunctionList(game.genres.map((genre) => genre.name).toList())}.',
     if (game.tags.isNotEmpty) 'Marcadores: ${formatConjunctionList(game.tags.take(_tagsShown).toList())}.',
+    if (game.reviewSummary case final reviewSummary?)
+      'Análises: ${getReviewLabel(reviewSummary)}, ${formatCount(reviewSummary.totalReviews)}.',
+    if (game.releaseDate case final releaseDate?) 'Lançamento: ${formatShortDate(releaseDate)}.',
   ];
   return sentences.join(' ');
 }
 
 /// Cápsula de jogo como a da Steam: capa, nome e preço. Com o mouse em cima
 /// ou o foco do teclado, ela cresce no lugar e mostra uma captura de tela, os
-/// gêneros e os marcadores. Segue a WCAG 1.4.13: o mouse pode passear pela
+/// gêneros, os marcadores, as análises e a data de lançamento. Segue a WCAG 1.4.13: o mouse pode passear pela
 /// versão ampliada, o Esc a fecha e ela só some quando o mouse ou o foco saem.
 class GameCapsule extends StatefulWidget {
   const GameCapsule({super.key, required this.game, required this.size});
@@ -326,6 +332,12 @@ class _ExpandedCapsule extends StatelessWidget {
                 if (game.tags.isNotEmpty) TagList(tags: game.tags.take(_tagsShown).toList(), spacing: 4),
                 if (game.genres.isNotEmpty)
                   Text(game.genreNames, style: AppTextStyles.small.withColor(AppColors.subtitle)),
+                if (game.reviewSummary != null) ReviewSummaryText(reviewSummary: game.reviewSummary!),
+                if (game.releaseDate != null)
+                  Text(
+                    'Lançamento: ${formatShortDate(game.releaseDate!)}',
+                    style: AppTextStyles.small.withColor(AppColors.subtitle),
+                  ),
               ],
             ),
           ),

@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/formatting/date_format.dart';
 import '../../../domain/rules/game_availability.dart';
 import '../../../domain/rules/pricing.dart';
+import '../../../domain/rules/release_and_reviews.dart';
 import '../../../domain/rules/wishlist_rules.dart';
 import '../../navigation/app_routes.dart';
 import '../../theme/app_colors.dart';
@@ -14,6 +15,7 @@ import '../../widgets/catalog/catalog_widgets.dart';
 import '../../widgets/forms/form_fields.dart';
 import '../../widgets/game/game_cover.dart';
 import '../../widgets/game/price_tag.dart';
+import '../../widgets/game/review_summary_text.dart';
 import '../../widgets/ui/badges.dart';
 import '../../widgets/ui/buttons.dart';
 import '../../widgets/ui/layout.dart';
@@ -349,6 +351,39 @@ class WishlistItemRow extends StatelessWidget {
                   ),
                   style: AppTextStyles.small,
                 ),
+              Wrap(
+                spacing: 24,
+                runSpacing: 4,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: isGameReleased(game) ? 'LANÇAMENTO: ' : 'LANÇAMENTO PREVISTO: ',
+                          style: AppTextStyles.small.withColor(AppColors.subtitle),
+                        ),
+                        TextSpan(text: game.releaseDate == null ? 'Não informado' : formatShortDate(game.releaseDate!)),
+                      ],
+                    ),
+                    style: AppTextStyles.small,
+                  ),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: 'ANÁLISES: ', style: AppTextStyles.small.withColor(AppColors.subtitle)),
+                        if (game.reviewSummary case final reviewSummary?)
+                          buildReviewSummarySpan(reviewSummary, countSuffix: '')
+                        else
+                          TextSpan(
+                            text: isGameReleased(game) ? 'Não informadas' : 'Depois do lançamento',
+                            style: AppTextStyles.small.withColor(AppColors.subtitle),
+                          ),
+                      ],
+                    ),
+                    style: AppTextStyles.small,
+                  ),
+                ],
+              ),
               if (game.tags.isNotEmpty)
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,

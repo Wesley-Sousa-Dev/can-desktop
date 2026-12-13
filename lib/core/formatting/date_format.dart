@@ -13,6 +13,11 @@ String formatLongDate(String isoDate) {
   return _longDateFormatter.format(DateTime.parse(isoDate).toUtc());
 }
 
+/// "2011-08-02" vira "2 de ago. de 2011".
+String formatShortDate(String isoDate) {
+  return _shortDateFormatter.format(DateTime.parse(isoDate).toUtc());
+}
+
 /// "2026-11-04T15:30:00.000Z" vira "4 de nov. de 2026", no fuso do computador.
 String formatShortLocalDate(String isoDateTime) {
   return _shortDateFormatter.format(DateTime.parse(isoDateTime).toLocal());

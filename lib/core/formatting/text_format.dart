@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 // Textos em português usados em várias telas. Ficam aqui porque o Dart não tem
 // equivalentes prontos do Intl.ListFormat e do Intl.Collator do navegador.
 
@@ -15,6 +17,11 @@ String formatConjunctionList(List<String> items) {
 
 /// 1 vira "1 jogo"; 3 vira "3 jogos".
 String formatGameCount(int count) => count == 1 ? '1 jogo' : '$count jogos';
+
+final NumberFormat _countFormatter = NumberFormat.decimalPattern('pt_BR');
+
+/// 13261 vira "13.261".
+String formatCount(int count) => _countFormatter.format(count);
 
 const Map<String, String> _accentFreeLetters = {
   'á': 'a',

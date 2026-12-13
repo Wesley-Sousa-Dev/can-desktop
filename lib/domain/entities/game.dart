@@ -15,6 +15,8 @@ class Game extends Equatable {
     required this.discountPercent,
     required this.currencyCode,
     required this.coverImageUrl,
+    required this.releaseDate,
+    required this.reviewSummary,
   });
 
   /// Id do jogo na Steam (Steam App ID).
@@ -42,10 +44,39 @@ class Game extends Equatable {
   /// Capa horizontal da Steam (460 × 215). Nula quando a loja não tem imagem.
   final String? coverImageUrl;
 
+  /// Data de lançamento no formato ISO ("2011-08-02"). Nula quando a Steam não informa.
+  final String? releaseDate;
+
+  /// Resumo das análises da Steam. Nulo quando a loja não informa.
+  final ReviewSummary? reviewSummary;
+
   String get genreNames => genres.map((genre) => genre.name).join(' · ');
 
   @override
-  List<Object?> get props => [id, title, priceInCents, currentPriceInCents, discountPercent, currencyCode];
+  List<Object?> get props => [
+    id,
+    title,
+    priceInCents,
+    currentPriceInCents,
+    discountPercent,
+    currencyCode,
+    releaseDate,
+    reviewSummary,
+  ];
+}
+
+/// Análises da Steam: quantas são e quantas por cento são positivas.
+class ReviewSummary extends Equatable {
+  const ReviewSummary({required this.positivePercent, required this.totalReviews});
+
+  /// De 0 a 100.
+  final int positivePercent;
+
+  /// Sempre maior que zero: sem análises, o jogo fica sem resumo.
+  final int totalReviews;
+
+  @override
+  List<Object?> get props => [positivePercent, totalReviews];
 }
 
 /// Jogo com marcadores, distribuidora e capturas de tela, para as vitrines da
@@ -62,6 +93,8 @@ class GameShowcase extends Game {
     required super.discountPercent,
     required super.currencyCode,
     required super.coverImageUrl,
+    required super.releaseDate,
+    required super.reviewSummary,
     required this.tags,
     required this.publisher,
     required this.screenshotUrls,
@@ -286,10 +319,6 @@ class PlatformRequirements extends Equatable {
   List<Object?> get props => [platform, minimum, recommended];
 }
 
-// A API agora traz a data de lançamento e o resumo das análises, mas a
-// interface ainda não os mostra: o site da Can tirou essas informações quando
-// passou a usar a API, e o app segue a mesma interface do site.
-
 /// Dados extras que só a página do jogo usa (vêm de GET /games/:id).
 class GameDetails extends GameShowcase {
   const GameDetails({
@@ -303,6 +332,8 @@ class GameDetails extends GameShowcase {
     required super.discountPercent,
     required super.currencyCode,
     required super.coverImageUrl,
+    required super.releaseDate,
+    required super.reviewSummary,
     required super.tags,
     required super.publisher,
     required super.screenshotUrls,

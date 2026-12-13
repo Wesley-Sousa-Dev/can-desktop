@@ -4,6 +4,7 @@ import '../../core/formatting/text_format.dart';
 import '../entities/collection_entry.dart';
 import '../entities/game.dart';
 import '../entities/genre.dart';
+import 'release_and_reviews.dart';
 import 'stable_sort.dart';
 
 // Regras da biblioteca: montar os itens, buscar, filtrar por gênero e ordenar.
@@ -24,7 +25,8 @@ class LibraryItem extends Equatable {
 enum LibrarySortOrder {
   recentActivity('Atividade recente'),
   name('Nome (A a Z)'),
-  recentlyAdded('Adicionados recentemente');
+  recentlyAdded('Adicionados recentemente'),
+  newestRelease('Lançamento mais recente');
 
   const LibrarySortOrder(this.label);
 
@@ -104,6 +106,7 @@ int _compareLibraryItems(LibraryItem first, LibraryItem second, LibrarySortOrder
     LibrarySortOrder.recentActivity => _getLastActivityAt(second).compareTo(_getLastActivityAt(first)),
     LibrarySortOrder.name => 0,
     LibrarySortOrder.recentlyAdded => second.addedAt.compareTo(first.addedAt),
+    LibrarySortOrder.newestRelease => compareByNewestRelease(first.game, second.game),
   };
 }
 

@@ -4,6 +4,7 @@ import '../../core/formatting/text_format.dart';
 import '../entities/game.dart';
 import '../entities/genre.dart';
 import 'pricing.dart';
+import 'release_and_reviews.dart';
 import 'stable_sort.dart';
 
 // Regras da busca da loja, das listas da página de gênero e das vitrines da
@@ -124,6 +125,8 @@ List<GenreCount> countGamesByGenre(List<Game> games, {GenreId? ignoredGenreId}) 
 enum CatalogSortOrder {
   relevance('Relevância'),
   biggestDiscount('Maior desconto'),
+  newest('Lançamento mais recente'),
+  topRated('Mais bem avaliados'),
   lowestPrice('Menor preço'),
   name('Nome (A a Z)');
 
@@ -145,6 +148,8 @@ List<T> sortCatalog<T extends GameShowcase>(List<T> games, CatalogSortOrder sort
   return switch (sortOrder) {
     CatalogSortOrder.relevance => _sortByRelevance(games, searchTerm),
     CatalogSortOrder.biggestDiscount => stableSorted(games, _compareByDiscount),
+    CatalogSortOrder.newest => stableSorted(games, compareByNewestRelease),
+    CatalogSortOrder.topRated => stableSorted(games, compareByBestReviews),
     CatalogSortOrder.lowestPrice => stableSorted(games, _compareByPrice),
     CatalogSortOrder.name => stableSorted(games, _compareByName),
   };
@@ -154,6 +159,8 @@ List<T> sortCatalog<T extends GameShowcase>(List<T> games, CatalogSortOrder sort
 
 enum GenreView {
   all('Tudo'),
+  newest('Mais recentes'),
+  topRated('Mais bem avaliados'),
   biggestDiscount('Maiores descontos'),
   lowestPrice('Menor preço');
 
@@ -162,10 +169,20 @@ enum GenreView {
   final String label;
 }
 
-/// Cada aba é a lista do gênero em uma ordem, como as da Steam. "Tudo" é a ordem recomendada.
-List<T> applyGenreView<T extends GameShowcase>(List<T> games, GenreView view) {
+/// Cada aba é a lista do gênero em uma ordem, como as da Steam. "Tudo" é a
+/// ordem recomendada. "Mais recentes" só tem os jogos já lançados, e "Mais bem
+/// avaliados", só os que têm análises.
+List<T> applyGenreView<T extends GameShowcase>(List<T> games, GenreView view, {DateTime? now}) {
   return switch (view) {
     GenreView.all => games,
+    GenreView.newest => sortCatalog(
+      games.where((game) => isGameReleased(game, now: now)).toList(),
+      CatalogSortOrder.newest,
+    ),
+    GenreView.topRated => sortCatalog(
+      games.where((game) => game.reviewSummary != null).toList(),
+      CatalogSortOrder.topRated,
+    ),
     GenreView.biggestDiscount => sortCatalog(games, CatalogSortOrder.biggestDiscount),
     GenreView.lowestPrice => sortCatalog(games, CatalogSortOrder.lowestPrice),
   };

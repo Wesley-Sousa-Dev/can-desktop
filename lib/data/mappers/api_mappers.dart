@@ -41,6 +41,24 @@ int? toFullPriceInCents(ApiGameModel apiGame) {
   return currentPriceInCents;
 }
 
+final RegExp _isoDatePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+// A API devolve "" quando não consegue ler a data da Steam; só datas
+// completas ("2011-08-02") entram.
+String? _toReleaseDate(ApiGameModel apiGame) {
+  final releaseDate = apiGame.releaseDate.trim();
+  return _isoDatePattern.hasMatch(releaseDate) && DateTime.tryParse(releaseDate) != null ? releaseDate : null;
+}
+
+ReviewSummary? _toReviewSummary(ApiGameModel apiGame) {
+  final positivePercent = apiGame.reviewSummary?.positivePercent;
+  final totalReviews = apiGame.reviewSummary?.totalReviews;
+  if (positivePercent == null || totalReviews == null || totalReviews <= 0) {
+    return null;
+  }
+  return ReviewSummary(positivePercent: positivePercent.clamp(0, 100), totalReviews: totalReviews);
+}
+
 GameShowcase toGameShowcase(ApiGameModel apiGame) {
   final fullPriceInCents = toFullPriceInCents(apiGame);
   return GameShowcase(
@@ -55,6 +73,8 @@ GameShowcase toGameShowcase(ApiGameModel apiGame) {
     discountPercent: fullPriceInCents == null ? 0 : apiGame.discountPercent,
     currencyCode: _toCurrencyCode(apiGame),
     coverImageUrl: apiGame.coverImageUrl,
+    releaseDate: _toReleaseDate(apiGame),
+    reviewSummary: _toReviewSummary(apiGame),
     tags: apiGame.tags,
     publisher: apiGame.publisher,
     screenshotUrls: apiGame.screenshotUrls,
@@ -160,6 +180,8 @@ GameDetails toGameDetails(ApiGameDetailsModel apiDetails) {
     discountPercent: showcase.discountPercent,
     currencyCode: showcase.currencyCode,
     coverImageUrl: showcase.coverImageUrl,
+    releaseDate: showcase.releaseDate,
+    reviewSummary: showcase.reviewSummary,
     tags: showcase.tags,
     publisher: showcase.publisher,
     screenshotUrls: showcase.screenshotUrls,
