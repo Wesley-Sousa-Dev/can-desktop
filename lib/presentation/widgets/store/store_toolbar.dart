@@ -277,6 +277,10 @@ class _StoreSearchState extends State<StoreSearch> {
                       child: TextField(
                         controller: _controller,
                         focusNode: _focusNode,
+                        // No desktop, o campo perde o foco quando o mouse aperta fora dele, e
+                        // perder o foco fecha as sugestões antes de o clique terminar. No mesmo
+                        // grupo de toque, as sugestões contam como parte do campo.
+                        groupId: _tapRegionGroup,
                         autocorrect: false,
                         enableSuggestions: false,
                         style: AppTextStyles.medium,
