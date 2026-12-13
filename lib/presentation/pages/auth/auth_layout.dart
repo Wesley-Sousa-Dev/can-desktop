@@ -83,20 +83,31 @@ class AuthLayout extends StatelessWidget {
             borderRadius: AppRadii.largeAll,
             boxShadow: AppShadows.strong,
           ),
+          // A arte acompanha a altura do formulário (no mínimo 640). Quem mede
+          // é o formulário, na camada de baixo do Stack; a arte só preenche a
+          // metade esquerda. Um IntrinsicHeight faria o mesmo, mas quebra com
+          // formulários que usam LayoutBuilder, como a CanGrid do cadastro.
           child: isLargeWindow
-              ? IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 640),
-                          child: ColoredBox(color: AppColors.backgroundBase, child: art),
-                        ),
+              ? Stack(
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Expanded(child: SizedBox(height: 640)),
+                        Expanded(child: form),
+                      ],
+                    ),
+                    Positioned.fill(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: ColoredBox(color: AppColors.backgroundBase, child: art),
+                          ),
+                          const Expanded(child: SizedBox.shrink()),
+                        ],
                       ),
-                      Expanded(child: form),
-                    ],
-                  ),
+                    ),
+                  ],
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
