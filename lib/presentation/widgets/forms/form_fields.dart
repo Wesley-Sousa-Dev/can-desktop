@@ -114,6 +114,7 @@ class CanTextField extends StatelessWidget {
     required this.focusNode,
     this.error,
     this.hint,
+    this.hintHeight, 
     this.placeholder,
     this.isRequired = true,
     this.obscureText = false,
@@ -133,6 +134,7 @@ class CanTextField extends StatelessWidget {
 
   /// Instrução que aparece antes do erro, como "Mínimo de 8 caracteres".
   final String? hint;
+  final double? hintHeight;
   final String? placeholder;
   final bool isRequired;
   final bool obscureText;
@@ -164,7 +166,15 @@ class CanTextField extends StatelessWidget {
           ),
         ),
         if (hint != null)
-          ExcludeSemantics(child: Text(hint!, style: AppTextStyles.small.withColor(AppColors.subtitle))),
+          ExcludeSemantics(
+            child: SizedBox(
+              height: hintHeight,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Text(hint!, style: AppTextStyles.small.withColor(AppColors.subtitle)),
+              ),
+            ),
+          ),
         _FieldFocusRing(
           focusNode: focusNode,
           child: Semantics(
@@ -279,6 +289,7 @@ class DateField extends StatelessWidget {
     required this.focusNode,
     this.error,
     this.hint,
+    this.hintHeight,
     this.firstDate,
   });
 
@@ -287,6 +298,7 @@ class DateField extends StatelessWidget {
   final FocusNode focusNode;
   final String? error;
   final String? hint;
+  final double? hintHeight;
   final DateTime? firstDate;
 
   Future<void> _pickDate(BuildContext context) async {
@@ -315,6 +327,7 @@ class DateField extends StatelessWidget {
       focusNode: focusNode,
       error: error,
       hint: hint,
+      hintHeight: hintHeight,
       placeholder: 'dd/mm/aaaa',
       keyboardType: TextInputType.datetime,
       autofillHints: const [AutofillHints.birthday],

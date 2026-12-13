@@ -130,6 +130,7 @@ class _SignupPageState extends State<SignupPage> {
             SignupField field, {
             required String label,
             String? hint,
+            double? hintHeight,
             String? placeholder,
             Iterable<String>? autofillHints,
             TextInputType? keyboardType,
@@ -141,6 +142,7 @@ class _SignupPageState extends State<SignupPage> {
               focusNode: _form.focusNodeOf(field),
               error: _form.errorOf(field),
               hint: hint,
+              hintHeight: hintHeight,
               placeholder: placeholder,
               autofillHints: autofillHints,
               keyboardType: keyboardType,
@@ -184,6 +186,7 @@ class _SignupPageState extends State<SignupPage> {
                               SignupField.nickname,
                               label: 'Apelido',
                               hint: 'De 3 a 20 caracteres. Aparece no seu perfil.',
+                              hintHeight: 42,
                               placeholder: 'Ex.: maria_gamer',
                               autofillHints: const [AutofillHints.username],
                               autocorrect: false,
@@ -191,6 +194,7 @@ class _SignupPageState extends State<SignupPage> {
                             DateField(
                               label: 'Data de nascimento',
                               hint: 'É preciso ter pelo menos 13 anos.',
+                              hintHeight: 42,
                               controller: _form.controllerOf(SignupField.birthDate),
                               focusNode: _form.focusNodeOf(SignupField.birthDate),
                               error: _form.errorOf(SignupField.birthDate),
