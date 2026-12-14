@@ -123,10 +123,11 @@ class _FeaturedSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLargeWindow = context.isLargeWindow;
+    // O nome do link vem do próprio conteúdo (título, descrição, gêneros e
+    // preço): um rótulo com o título faria o Narrador lê-lo duas vezes.
     return Pressable(
       isLink: true,
       borderRadius: AppRadii.largeAll,
-      semanticLabel: game.title,
       onPressed: () => context.go(AppRoutes.game(game.id)),
       builder: (context, state) {
         // A capa da Steam é pequena para esta área: a primeira captura de tela tem resolução para ela.

@@ -43,27 +43,31 @@ class GameCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = imageUrl;
     final animationsEnabled = !MediaQuery.disableAnimationsOf(context);
-    return AspectRatio(
-      aspectRatio: shape.aspectRatio,
-      child: ClipRect(
-        child: ColoredBox(
-          color: AppColors.panel,
-          child: url == null || url.isEmpty
-              ? const _MissingCover()
-              : AnimatedScale(
-                  scale: isZoomed && animationsEnabled ? 1.05 : 1,
-                  duration: const Duration(milliseconds: 300),
-                  child: CachedNetworkImage(
-                    imageUrl: url,
-                    fit: fit,
-                    width: double.infinity,
-                    height: double.infinity,
-                    memCacheWidth: decodeWidth,
-                    fadeInDuration: const Duration(milliseconds: 150),
-                    placeholder: (context, url) => const SizedBox.expand(),
-                    errorWidget: (context, url, error) => const _MissingCover(),
+    // Decorativa, como o alt="" do site: o nome do jogo sempre aparece em
+    // texto ao lado. Sem isto, o Narrador anunciava o card como uma imagem.
+    return ExcludeSemantics(
+      child: AspectRatio(
+        aspectRatio: shape.aspectRatio,
+        child: ClipRect(
+          child: ColoredBox(
+            color: AppColors.panel,
+            child: url == null || url.isEmpty
+                ? const _MissingCover()
+                : AnimatedScale(
+                    scale: isZoomed && animationsEnabled ? 1.05 : 1,
+                    duration: const Duration(milliseconds: 300),
+                    child: CachedNetworkImage(
+                      imageUrl: url,
+                      fit: fit,
+                      width: double.infinity,
+                      height: double.infinity,
+                      memCacheWidth: decodeWidth,
+                      fadeInDuration: const Duration(milliseconds: 150),
+                      placeholder: (context, url) => const SizedBox.expand(),
+                      errorWidget: (context, url, error) => const _MissingCover(),
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );
@@ -78,17 +82,21 @@ class NetworkScreenshot extends StatelessWidget {
   final BoxFit fit;
   final int? decodeWidth;
 
+  // Decorativa: quem dá nome à captura é o botão ou o título ao redor dela,
+  // como "Ampliar: Captura de tela 1 de 5 de LIMBO".
   @override
   Widget build(BuildContext context) {
-    return CachedNetworkImage(
-      imageUrl: imageUrl,
-      fit: fit,
-      width: double.infinity,
-      height: double.infinity,
-      memCacheWidth: decodeWidth,
-      fadeInDuration: const Duration(milliseconds: 150),
-      placeholder: (context, url) => const ColoredBox(color: AppColors.panel),
-      errorWidget: (context, url, error) => const ColoredBox(color: AppColors.panel, child: _MissingCover()),
+    return ExcludeSemantics(
+      child: CachedNetworkImage(
+        imageUrl: imageUrl,
+        fit: fit,
+        width: double.infinity,
+        height: double.infinity,
+        memCacheWidth: decodeWidth,
+        fadeInDuration: const Duration(milliseconds: 150),
+        placeholder: (context, url) => const ColoredBox(color: AppColors.panel),
+        errorWidget: (context, url, error) => const ColoredBox(color: AppColors.panel, child: _MissingCover()),
+      ),
     );
   }
 }

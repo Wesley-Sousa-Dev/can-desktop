@@ -211,7 +211,8 @@ class _CapsuleBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final titleStyle = (size == GameCapsuleSize.large ? AppTextStyles.large : AppTextStyles.medium).emphasized;
-    final title = Text(game.title, style: titleStyle);
+    // O nome do jogo já abre o rótulo da cápsula; lido aqui de novo, viria repetido.
+    final title = ExcludeSemantics(child: Text(game.title, style: titleStyle));
     final price = PriceTag(game: game);
 
     // Em colunas estreitas, alguns nomes cabem ao lado do preço e outros não, e
