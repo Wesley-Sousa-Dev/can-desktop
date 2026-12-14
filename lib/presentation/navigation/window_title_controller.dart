@@ -12,11 +12,19 @@ class WindowTitleController extends ValueNotifier<String> {
 
   final DesktopWindow _window;
 
-  void setPageTitle(String pageTitle) {
+  bool _hasShownPage = false;
+
+  /// Se alguma tela já pôs o título. A primeira, ao abrir o app, não é anunciada.
+  bool get hasShownPage => _hasShownPage;
+
+  /// Devolve se o título mudou.
+  bool setPageTitle(String pageTitle) {
+    _hasShownPage = true;
     if (value == pageTitle) {
-      return;
+      return false;
     }
     value = pageTitle;
     _window.setTitle('$pageTitle | ${AppConfig.appName}');
+    return true;
   }
 }

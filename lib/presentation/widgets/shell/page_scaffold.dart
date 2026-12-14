@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../navigation/app_routes.dart';
@@ -57,9 +60,20 @@ class _PageScaffoldState extends State<PageScaffold> {
     }
   }
 
+  // Como o anunciador de rotas do Next no site: o foco não muda sozinho ao
+  // trocar de tela, então o leitor de tela ouve o nome da tela nova. A
+  // primeira tela, ao abrir o app, não é anunciada (o Windows já lê a janela).
   void _updateWindowTitle() {
     final titleController = ShellServices.of(context).windowTitleController;
-    WidgetsBinding.instance.addPostFrameCallback((_) => titleController.setPageTitle(widget.title));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final isFirstPage = !titleController.hasShownPage;
+      if (titleController.setPageTitle(widget.title) && !isFirstPage) {
+        unawaited(SemanticsService.sendAnnouncement(View.of(context), widget.title, TextDirection.ltr));
+      }
+    });
   }
 
   @override
