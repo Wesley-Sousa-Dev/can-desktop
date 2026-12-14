@@ -264,8 +264,10 @@ class _LibraryToolbar extends StatelessWidget {
           Semantics(
             container: true,
             label: 'Modo de exibição',
+            // A borda é desenhada por cima dos botões, e não em volta: assim
+            // cada um tem os 44 px de altura e o grupo fica alinhado aos seletores.
             child: Container(
-              decoration: BoxDecoration(
+              foregroundDecoration: BoxDecoration(
                 border: Border.all(color: AppColors.borderInput),
                 borderRadius: AppRadii.mediumAll,
               ),
@@ -284,7 +286,7 @@ class _LibraryToolbar extends StatelessWidget {
                         final color = isActive || state.isHovered ? AppColors.title : AppColors.subtitle;
                         return AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
-                          height: AppSizes.minTarget - 2,
+                          height: AppSizes.minTarget,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: isActive ? AppColors.primary : AppColors.card,
