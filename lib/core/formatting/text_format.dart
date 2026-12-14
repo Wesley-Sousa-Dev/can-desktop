@@ -23,6 +23,20 @@ final NumberFormat _countFormatter = NumberFormat.decimalPattern('pt_BR');
 /// 13261 vira "13.261".
 String formatCount(int count) => _countFormatter.format(count);
 
+final NumberFormat _fileSizeFormatter = NumberFormat('#,##0.#', 'pt_BR');
+
+/// Tamanho de download como o Windows mostra: 123456789 vira "117,7 MB".
+String formatFileSize(int bytes) {
+  const units = ['bytes', 'KB', 'MB', 'GB'];
+  var size = bytes.toDouble();
+  var unitIndex = 0;
+  while (size >= 1024 && unitIndex < units.length - 1) {
+    size /= 1024;
+    unitIndex++;
+  }
+  return '${_fileSizeFormatter.format(size)} ${units[unitIndex]}';
+}
+
 const Map<String, String> _accentFreeLetters = {
   'á': 'a',
   'à': 'a',

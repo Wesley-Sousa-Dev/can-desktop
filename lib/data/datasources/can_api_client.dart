@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 
@@ -76,6 +78,56 @@ class CanApiClient {
     }
     final responseBody = response.data;
     return responseBody is Map<String, Object?> ? responseBody['data'] : null;
+  }
+
+  /// Baixa um arquivo grande, como o pacote de um jogo, direto para o disco,
+  /// sem passar pela memória. Sempre envia o token salvo.
+  ///
+  /// Um cancelamento pelo [cancelToken] chega como DioException; qualquer
+  /// outra falha vira AppException, como nas outras rotas.
+  Future<void> downloadToFile(
+    String path,
+    String savePath, {
+    void Function(int receivedBytes, int totalBytes)? onReceiveProgress,
+    CancelToken? cancelToken,
+  }) async {
+    final sessionToken = _requireSessionToken();
+    final Response<Object?> response;
+    try {
+      response = await _dio.download(
+        path,
+        savePath,
+        cancelToken: cancelToken,
+        onReceiveProgress: onReceiveProgress,
+        options: Options(headers: {'Authorization': 'Bearer $sessionToken'}),
+      );
+    } on DioException catch (error) {
+      if (CancelToken.isCancel(error)) {
+        rethrow;
+      }
+      throw const AppException(0, AppException.unreachableMessage);
+    }
+
+    final status = response.statusCode ?? 0;
+    if (status >= 200 && status < 300) {
+      return;
+    }
+    // O status é conferido aqui (validateStatus aceita tudo), então o corpo do
+    // erro foi gravado no lugar do arquivo: é dele que sai a mensagem.
+    final errorFile = File(savePath);
+    Object? errorBody;
+    try {
+      errorBody = jsonDecode(await errorFile.readAsString());
+    } on Object {
+      errorBody = null;
+    }
+    if (await errorFile.exists()) {
+      await errorFile.delete();
+    }
+    if (status == 401) {
+      _unauthorizedController.add(null);
+    }
+    throw _toAppException(status, errorBody);
   }
 
   String _requireSessionToken() {

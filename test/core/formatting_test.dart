@@ -8,6 +8,13 @@ void main() {
   setUpAll(() => initializeDateFormatting('pt_BR'));
 
   group('textos', () {
+    test('tamanho de download como o Windows mostra', () {
+      expect(formatFileSize(512), '512 bytes');
+      expect(formatFileSize(2048), '2 KB');
+      expect(formatFileSize(123456789), '117,7 MB');
+      expect(formatFileSize(3 * 1024 * 1024 * 1024), '3 GB');
+    });
+
     test('junta itens como em uma frase', () {
       expect(formatConjunctionList(['A']), 'A');
       expect(formatConjunctionList(['A', 'B', 'C']), 'A, B e C');

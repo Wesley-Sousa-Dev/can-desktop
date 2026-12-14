@@ -2,6 +2,7 @@ import '../../core/formatting/currency_format.dart';
 import '../../core/formatting/text_format.dart';
 import '../../domain/entities/collection_entry.dart';
 import '../../domain/entities/game.dart';
+import '../../domain/entities/game_installation.dart';
 import '../../domain/entities/genre.dart';
 import '../../domain/entities/money.dart';
 import '../../domain/entities/order.dart';
@@ -208,6 +209,21 @@ GameDetails toGameDetails(ApiGameDetailsModel apiDetails) {
     ageRatingDescriptors: apiDetails.ageRatingDescriptors,
     systemRequirements: _toSystemRequirements(apiDetails, platforms),
   );
+}
+
+/// Instalador de GET /library/packages. Sem executável ou sem SHA-256, o
+/// pacote não pode ser instalado com segurança e é ignorado.
+GamePackage? toGamePackage(JsonMap json) {
+  final gamePackage = GamePackage(
+    gameId: readString(json, 'gameId'),
+    version: readString(json, 'version'),
+    executable: readString(json, 'executable'),
+    sizeInBytes: readInt(json, 'sizeInBytes'),
+    sha256: readString(json, 'sha256').toLowerCase(),
+  );
+  final isComplete =
+      gamePackage.gameId.isNotEmpty && gamePackage.executable.isNotEmpty && gamePackage.sha256.isNotEmpty;
+  return isComplete ? gamePackage : null;
 }
 
 UserProfile toUserProfile(JsonMap json) {
