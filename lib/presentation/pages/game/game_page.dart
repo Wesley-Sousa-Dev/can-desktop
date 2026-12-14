@@ -71,6 +71,8 @@ class _GameContent extends StatelessWidget {
     final aside = Semantics(
       container: true,
       label: 'Mais informações sobre ${game.title}',
+      // Cada item é lido sozinho, e não fundido num texto só com o rótulo do grupo.
+      explicitChildNodes: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,

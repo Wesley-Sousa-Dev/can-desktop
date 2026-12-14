@@ -139,6 +139,8 @@ class _CartViewState extends State<_CartView> {
       final gameList = Semantics(
         container: true,
         label: 'Jogos no carrinho',
+        // Cada item é lido sozinho, e não fundido num texto só com o rótulo do grupo.
+        explicitChildNodes: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,

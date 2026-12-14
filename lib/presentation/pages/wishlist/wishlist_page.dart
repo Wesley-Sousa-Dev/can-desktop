@@ -221,6 +221,8 @@ class _WishlistViewState extends State<_WishlistView> {
           Semantics(
             container: true,
             label: 'Jogos da lista de desejos',
+            // Cada item é lido sozinho, e não fundido num texto só com o rótulo do grupo.
+            explicitChildNodes: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
