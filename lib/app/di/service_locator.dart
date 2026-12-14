@@ -34,6 +34,12 @@ Future<void> configureDependencies({DesktopWindow? desktopWindow}) async {
     ..registerLazySingleton<CollectionRepository>(() => CollectionRepositoryImpl(serviceLocator()))
     ..registerLazySingleton<OrderRepository>(() => OrderRepositoryImpl(serviceLocator()));
 
+  registerDomainAndPresentation(desktopWindow: desktopWindow ?? WindowManagerDesktopWindow());
+}
+
+/// Casos de uso, estado global e janela. Fica separado da camada de dados para
+/// os testes registrarem repositórios falsos e montarem o app inteiro com eles.
+void registerDomainAndPresentation({required DesktopWindow desktopWindow}) {
   // ---------- Domínio: casos de uso ----------
   serviceLocator
     ..registerFactory(() => GetStoreShowcase(serviceLocator(), serviceLocator()))
@@ -75,5 +81,5 @@ Future<void> configureDependencies({DesktopWindow? desktopWindow}) async {
     ..registerLazySingleton(() => CartCubit(serviceLocator(), serviceLocator(), serviceLocator()))
     ..registerLazySingleton(() => WishlistCubit(serviceLocator(), serviceLocator(), serviceLocator(), serviceLocator()))
     ..registerLazySingleton(() => LibraryCubit(serviceLocator(), serviceLocator()))
-    ..registerSingleton<DesktopWindow>(desktopWindow ?? WindowManagerDesktopWindow());
+    ..registerSingleton<DesktopWindow>(desktopWindow);
 }

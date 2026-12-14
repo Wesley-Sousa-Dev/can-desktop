@@ -59,9 +59,10 @@ List<GenreId> _parseGenreIds(String? value) {
 
 /// As rotas da Can, com os mesmos caminhos do site. Cada rota monta o estado
 /// da tela com os casos de uso vindos da raiz de composição.
-GoRouter createAppRouter() {
+/// [initialLocation] só muda nos testes, que abrem o app direto numa tela.
+GoRouter createAppRouter({String initialLocation = AppRoutes.store}) {
   return GoRouter(
-    initialLocation: AppRoutes.store,
+    initialLocation: initialLocation,
     errorBuilder: (context, state) => AppShell(currentPath: state.uri.path, child: const NotFoundView()),
     routes: [
       ShellRoute(

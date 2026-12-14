@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../core/config/app_config.dart';
 import '../domain/usecases/catalog_usecases.dart';
 import '../domain/usecases/collection_usecases.dart';
+import '../presentation/navigation/app_routes.dart';
 import '../presentation/navigation/navigation_history.dart';
 import '../presentation/navigation/shell_services.dart';
 import '../presentation/navigation/window_title_controller.dart';
@@ -18,14 +19,17 @@ import 'di/service_locator.dart';
 import 'router/app_router.dart';
 
 class CanApp extends StatefulWidget {
-  const CanApp({super.key});
+  const CanApp({super.key, this.initialLocation = AppRoutes.store});
+
+  /// Tela em que o app abre. Só muda nos testes.
+  final String initialLocation;
 
   @override
   State<CanApp> createState() => _CanAppState();
 }
 
 class _CanAppState extends State<CanApp> {
-  late final GoRouter _router = createAppRouter();
+  late final GoRouter _router = createAppRouter(initialLocation: widget.initialLocation);
   late final NavigationHistory _navigationHistory = NavigationHistory(_router);
   late final WindowTitleController _windowTitleController = WindowTitleController(serviceLocator<DesktopWindow>());
 
