@@ -36,6 +36,8 @@ class CheckoutSteps extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Etapas da compra',
+      // Cada item é lido sozinho, e não fundido num texto só com o rótulo do grupo.
+      explicitChildNodes: true,
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12,
@@ -119,7 +121,8 @@ class OrderSummary extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       spacing: 16,
       children: [
-        Text(term, style: termStyle ?? AppTextStyles.medium.withColor(AppColors.subtitle)),
+        // O rótulo quebra a linha quando falta espaço, como com o texto do Windows ampliado.
+        Flexible(child: Text(term, style: termStyle ?? AppTextStyles.medium.withColor(AppColors.subtitle))),
         Text(value, textAlign: TextAlign.right, style: valueStyle ?? AppTextStyles.medium),
       ],
     );
