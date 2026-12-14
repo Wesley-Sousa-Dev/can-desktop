@@ -80,9 +80,11 @@ class _StorePageState extends State<StorePage> {
           tabs: [
             CatalogTabData(
               id: 'recommended',
-              label: 'Recomendados',
+              // "Recomendados" já é o carrossel do topo. As abas recortam o
+              // catálogo por preço, e esta é a que não tem limite.
+              label: 'Todos os preços',
               games: showcase.recommendedGames,
-              emptyMessage: 'Nenhuma oferta recomendada no momento.',
+              emptyMessage: 'Nenhuma oferta no momento.',
             ),
             CatalogTabData(
               id: 'budget',
