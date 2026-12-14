@@ -52,11 +52,11 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Destaques e recomendados'),
-        // A região viva faz o leitor de tela anunciar o novo destaque a cada troca.
+        const SectionHeader(title: 'Recomendados'),
+        // A região viva faz o leitor de tela anunciar a nova recomendação a cada troca.
         Semantics(
           liveRegion: true,
-          label: 'Destaque ${_activeSlideIndex + 1} de ${widget.games.length}',
+          label: 'Recomendação ${_activeSlideIndex + 1} de ${widget.games.length}',
           child: AnimatedSwitcher(
             duration: animationsEnabled ? const Duration(milliseconds: 300) : Duration.zero,
             switchInCurve: Curves.easeOut,
@@ -72,19 +72,19 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> {
           children: [
             CanIconButton(
               icon: LucideIcons.chevronLeft,
-              semanticLabel: 'Destaque anterior',
+              semanticLabel: 'Recomendação anterior',
               onPressed: _showPreviousSlide,
             ),
             Semantics(
               container: true,
-              label: 'Escolher destaque',
+              label: 'Escolher recomendação',
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final (slideIndex, game) in widget.games.indexed)
                     Pressable(
                       onPressed: () => setState(() => _activeSlideIndex = slideIndex),
-                      semanticLabel: 'Destaque ${slideIndex + 1}: ${game.title}',
+                      semanticLabel: 'Recomendação ${slideIndex + 1}: ${game.title}',
                       isSelected: slideIndex == _activeSlideIndex,
                       borderRadius: AppRadii.fullAll,
                       // Área de clique de 44 px de altura; o indicador visual é menor.
@@ -107,7 +107,7 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> {
                 ],
               ),
             ),
-            CanIconButton(icon: LucideIcons.chevronRight, semanticLabel: 'Próximo destaque', onPressed: _showNextSlide),
+            CanIconButton(icon: LucideIcons.chevronRight, semanticLabel: 'Próxima recomendação', onPressed: _showNextSlide),
           ],
         ),
       ],

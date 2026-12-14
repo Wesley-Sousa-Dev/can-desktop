@@ -81,7 +81,7 @@ class _PurchaseBoxState extends State<PurchaseBox> {
     if (isInLibrary) {
       return [
         CanButton(
-          label: 'Na biblioteca: ver biblioteca',
+          label: 'Ver biblioteca',
           isLink: true,
           style: CanButtonStyle.done,
           leading: const Icon(LucideIcons.check, size: 20, color: AppColors.cta),
@@ -94,7 +94,7 @@ class _PurchaseBoxState extends State<PurchaseBox> {
       if (widget.purchaseOption.canBuy)
         isInCart
             ? CanButton(
-                label: 'No carrinho: ver carrinho',
+                label: 'Ver carrinho',
                 isLink: true,
                 style: CanButtonStyle.done,
                 leading: const Icon(LucideIcons.check, size: 20, color: AppColors.cta),
@@ -140,7 +140,7 @@ class _PurchaseBoxState extends State<PurchaseBox> {
         : switch (widget.purchaseOption) {
             PurchaseOption.buy => 'Comprar ${_game.title}',
             PurchaseOption.free => 'Obter ${_game.title}',
-            PurchaseOption.unavailable => '${_game.title} está sem preço no momento',
+            PurchaseOption.unavailable => '${_game.title}: preço indisponível',
           };
 
     final actions = <Widget>[

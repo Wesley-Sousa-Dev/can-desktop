@@ -18,7 +18,7 @@ import '../game/price_tag.dart';
 import '../ui/pressable.dart';
 
 const List<(StoreSection, String)> _storeSectionLinks = [
-  (StoreSection.featured, 'Destaques'),
+  (StoreSection.featured, 'Recomendados'),
   (StoreSection.specialOffers, 'Ofertas'),
   (StoreSection.genres, 'Gêneros'),
   (StoreSection.catalog, 'Catálogo'),

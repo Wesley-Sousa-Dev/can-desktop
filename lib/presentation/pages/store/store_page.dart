@@ -9,7 +9,7 @@ import '../../widgets/store/store_toolbar.dart';
 import '../../widgets/ui/page_states.dart';
 import 'store_sections.dart';
 
-/// Loja: destaques, ofertas especiais, gêneros e abas do catálogo. Uma chamada
+/// Loja: recomendações, ofertas especiais, gêneros e abas do catálogo. Uma chamada
 /// só à API (GET /games) alimenta todas as vitrines.
 class StorePage extends StatefulWidget {
   const StorePage({super.key, this.initialSection});

@@ -73,12 +73,12 @@ void main() {
   });
 
   group('vitrines da loja', () {
-    test('destaques precisam de capturas de tela', () {
+    test('jogos recomendados no carrossel precisam de capturas de tela', () {
       final withScreenshots = buildGame(id: 'shots', screenshotUrls: ['url']);
       expect(selectFeaturedGames([orbit, withScreenshots]), [withScreenshots]);
     });
 
-    test('ofertas especiais não repetem os destaques e só trazem descontos', () {
+    test('ofertas especiais não repetem os jogos recomendados e só trazem descontos', () {
       expect(selectSpecialOffers(catalog, [orbit]), [legend]);
     });
 

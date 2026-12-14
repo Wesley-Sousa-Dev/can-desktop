@@ -18,7 +18,7 @@ abstract final class AppRoutes {
 
   static String genre(GenreId genreId) => '/genres/${genreId.slug}';
 
-  /// Seção da loja para os atalhos da barra (Destaques, Ofertas...).
+  /// Seção da loja para os atalhos da barra (Recomendados, Ofertas...).
   static String storeSection(StoreSection section) => '$store?section=${section.name}';
 
   static String searchFor({String searchTerm = '', List<GenreId> genreIds = const []}) {

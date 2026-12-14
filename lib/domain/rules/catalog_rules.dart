@@ -201,7 +201,7 @@ const int _catalogTabGameCount = 6;
 const int _budgetPriceInCents = 2000;
 const int _midRangePriceInCents = 5000;
 
-/// Destaques: as primeiras ofertas recomendadas que têm capturas de tela para o carrossel.
+/// Recomendados: as primeiras ofertas recomendadas que têm capturas de tela para o carrossel.
 List<T> selectFeaturedGames<T extends GameShowcase>(List<T> games) {
   return games.where((game) => game.screenshotUrls.isNotEmpty).take(_featuredGameCount).toList();
 }
@@ -211,13 +211,13 @@ List<T> _excludeGames<T extends GameShowcase>(List<T> games, List<T> excludedGam
   return games.where((game) => !excludedGameIds.contains(game.id)).toList();
 }
 
-/// Ofertas especiais: os maiores descontos, sem repetir os destaques de cima.
+/// Ofertas especiais: os maiores descontos, sem repetir as recomendações de cima.
 List<T> selectSpecialOffers<T extends GameShowcase>(List<T> games, List<T> featuredGames) {
   final discountedGames = _excludeGames(games, featuredGames).where((game) => game.discountPercent > 0).toList();
   return sortCatalog(discountedGames, CatalogSortOrder.biggestDiscount).take(_specialOfferCount).toList();
 }
 
-/// Recomendados: as ofertas seguintes da lista da API, depois dos destaques.
+/// Recomendados: as ofertas seguintes da lista da API, depois das recomendações.
 List<T> selectRecommendedGames<T extends GameShowcase>(List<T> games, List<T> featuredGames) {
   return _excludeGames(games, featuredGames).take(_catalogTabGameCount).toList();
 }

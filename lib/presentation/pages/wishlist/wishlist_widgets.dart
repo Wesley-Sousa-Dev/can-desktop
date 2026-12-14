@@ -207,13 +207,13 @@ class WishlistItemRow extends StatelessWidget {
   Widget _buildMainAction(BuildContext context) {
     final purchaseOption = getPurchaseOption(item.game);
     if (purchaseOption == PurchaseOption.unavailable) {
-      return Text('Sem preço no momento', style: AppTextStyles.small.withColor(AppColors.subtitle));
+      return Text('Preço indisponível', style: AppTextStyles.small.withColor(AppColors.subtitle));
     }
     // Jogo já comprado: não faz sentido comprar de novo.
     if (isInLibrary) {
       return CanButton(
-        label: 'Na biblioteca',
-        semanticLabel: 'Na biblioteca: ver biblioteca',
+        label: 'Ver biblioteca',
+        semanticLabel: 'Ver biblioteca',
         isLink: true,
         style: CanButtonStyle.done,
         horizontalPadding: 16,
@@ -224,8 +224,8 @@ class WishlistItemRow extends StatelessWidget {
     // Gratuito ou pago, o jogo só entra na biblioteca por uma compra (POST /orders).
     if (isInCart) {
       return CanButton(
-        label: 'No carrinho',
-        semanticLabel: 'No carrinho: ver carrinho',
+        label: 'Ver carrinho',
+        semanticLabel: 'Ver carrinho',
         isLink: true,
         style: CanButtonStyle.done,
         horizontalPadding: 16,
