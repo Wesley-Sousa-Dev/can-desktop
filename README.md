@@ -1,5 +1,9 @@
 # Can Desktop
 
+<p align="center">
+  <img src="assets/brand/can-emblem.png" alt="Logo da Can: uma lata aberta, desenhada em linhas brancas sobre um círculo roxo" width="120">
+</p>
+
 A **Can Desktop** é a versão para Windows da [Can](https://github.com/Wesley-Sousa-Dev/can), uma loja e biblioteca de jogos inspirada na Steam, desenvolvida em Dart com Flutter. Assim como a versão web, ela consome a [Can Games API](https://github.com/Ana72Lu/can-api), que reúne as ofertas da [CheapShark](https://www.cheapshark.com/api) e os dados da [Steam Store](https://store.steampowered.com/api), e apresenta o catálogo com preços em reais, pesquisa, filtros por gênero e uma página de detalhes para cada jogo.
 
 Além da navegação pelo catálogo, o aplicativo oferece cadastro e autenticação de usuários, lista de desejos, carrinho, finalização simulada de compras e uma biblioteca em que os jogos adquiridos podem ser instalados e abertos no computador. A interface segue o mesmo manual de identidade visual da versão web, de fundo escuro, e mantém o nível AA da WCAG. O aplicativo é distribuído por um instalador próprio, feito com o Inno Setup.
@@ -144,9 +148,27 @@ As telas, o manual de identidade visual e as regras de negócio são os mesmos d
 | Navegação | Endereço e histórico do navegador. | `go_router` com os mesmos caminhos, voltar e avançar na barra de título, Alt + ← / Alt + → e botões laterais do mouse. |
 | Acessibilidade | WCAG 2.2 AA, verificada com o Lighthouse e o axe-core. | WCAG 2.2 AA, verificada por testes automatizados e pelo Narrador do Windows. Os testes conferem o nome e o tamanho mínimo de 44 px dos controles em todas as telas, com a janela de 1366 px e de 800 px e com o texto a 200%, além do contraste das cores do manual. Mantém o link "Pular para o conteúdo principal" e o anúncio da troca de tela. |
 | Consumo da API | `fetch`, com o endereço definido em `NEXT_PUBLIC_API_URL`. O CORS precisa liberar a origem do site. | Dio, com o endereço gravado no executável. Não há CORS, porque o aplicativo não roda em um navegador. |
+| Formato da API | Formato anterior da API. | Formato atual, com os campos novos e sem `unitsSold` e `isFeatured`. Os detalhes estão em [Campos da API usados só no desktop](#campos-da-api-usados-só-no-desktop). |
+| Vitrine da loja | Carrossel "Destaques e recomendados" e aba "Recomendados". | Carrossel "Recomendados" e aba "Todos os preços". A API não indica destaques nem vendas (deixou de enviar `isFeatured` e `unitsSold`), então não há "Mais vendidos". |
+| Textos | "Marcadores populares", "Marcadores" e "No carrinho: ver carrinho". | "Categorias", porque os dados são os gêneros e as categorias da Steam, e não os marcadores votados pelos jogadores. Os links ficaram "Ver carrinho" e "Ver biblioteca", e os jogos sem preço mostram sempre "Preço indisponível". |
 | Sessão | Token salvo no `localStorage` do navegador. | Token cifrado pela DPAPI do Windows. |
 | Botão "Jogar" | Registra a data da última execução. | Instala o jogo, abre o executável e registra a execução. |
 | Distribuição | Contêineres Docker publicados pelo Cloudflare Tunnel. | Instalador `.exe` gerado pelo Inno Setup. |
+
+### Campos da API usados só no desktop
+
+Depois da versão web, a Can Games API corrigiu dois problemas encontrados durante o desenvolvimento do site, ganhou campos novos e deixou de enviar `unitsSold` (vendas) e `isFeatured` (destaques), que eram dados locais. O desktop já usa o formato atual:
+
+| Campo ou rota | Uso no desktop |
+|---|---|
+| `releaseDate` e `reviewSummary` | Data de lançamento e análises na página do jogo, na cápsula ampliada e nas listas, além das ordenações por lançamento e por análises (como os recortes "Mais recentes" e "Mais bem avaliados" dos gêneros). A versão web deixou de exibi-las porque, na época, 40 dos 60 jogos chegavam sem data (a API não entendia as datas da Steam em português, como "25 out. 2005") e `GET /api/games/:id` não trazia as análises. A API corrigiu os dois casos: hoje todos os jogos da lista chegam com a data e as análises, inclusive na página de cada jogo. |
+| `genres` com o id da Steam (`{"id": "1", "name": "Ação"}`) e o filtro `?genre=1` | Os seis gêneros da Can são ligados aos ids da Steam; os demais gêneros da Steam ficam de fora. |
+| `price.currency` e `totalsByCurrency` | Jogos sem preço em reais aparecem em dólar ("US$") e podem ser comprados. O carrinho, o pagamento e o pedido somam cada moeda separadamente. |
+| `minimumWindowsRequirements`, `recommendedMacRequirements` e os demais requisitos por plataforma | Requisitos em abas, uma para cada plataforma informada (Windows, macOS e Linux). |
+| `features` e `accessibilityFeatures` como ids (`full-controller-support`, `subtitle-options`...) | Recursos e recursos de acessibilidade, com os nomes da Can. |
+| `languages` com interface e legendas nulas | A tabela de idiomas mostra apenas as colunas que a Steam informa. |
+| `ageRating` com "l" minúsculo para Livre e a faixa de 6 anos | Classificação indicativa do DEJUS, com a faixa criada pela Portaria MJSP nº 1.048/2025. |
+| `GET /api/library/packages` e `GET /api/library/:gameId/package` | Instalação dos jogos da biblioteca. |
 
 ---
 
