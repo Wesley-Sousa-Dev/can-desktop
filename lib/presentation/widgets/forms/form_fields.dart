@@ -134,6 +134,9 @@ class CanTextField extends StatelessWidget {
 
   /// Instrução que aparece antes do erro, como "Mínimo de 8 caracteres".
   final String? hint;
+
+  /// Altura mínima da dica com o texto a 100%. Duas dicas lado a lado usam a
+  /// mesma, para os campos ficarem alinhados.
   final double? hintHeight;
   final String? placeholder;
   final bool isRequired;
@@ -167,12 +170,11 @@ class CanTextField extends StatelessWidget {
         ),
         if (hint != null)
           ExcludeSemantics(
-            child: SizedBox(
-              height: hintHeight,
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: Text(hint!, style: AppTextStyles.small.withColor(AppColors.subtitle)),
-              ),
+            // Altura mínima, e não fixa: com o "Tamanho do texto" do Windows
+            // ampliado, a reserva cresce junto e a dica nunca é cortada.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: MediaQuery.textScalerOf(context).scale(hintHeight ?? 0)),
+              child: Text(hint!, style: AppTextStyles.small.withColor(AppColors.subtitle)),
             ),
           ),
         _FieldFocusRing(
