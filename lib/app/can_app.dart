@@ -13,6 +13,7 @@ import '../presentation/navigation/window_title_controller.dart';
 import '../presentation/platform/desktop_window.dart';
 import '../presentation/state/collections/collection_cubits.dart';
 import '../presentation/state/collections/collection_games_cubit.dart';
+import '../presentation/state/installations/game_installations_cubit.dart';
 import '../presentation/state/session/session_cubit.dart';
 import '../presentation/theme/app_theme.dart';
 import 'di/service_locator.dart';
@@ -71,6 +72,7 @@ class _CanAppState extends State<CanApp> {
           BlocProvider<CartCubit>.value(value: serviceLocator<CartCubit>()),
           BlocProvider<WishlistCubit>.value(value: serviceLocator<WishlistCubit>()),
           BlocProvider<LibraryCubit>.value(value: serviceLocator<LibraryCubit>()),
+          BlocProvider<GameInstallationsCubit>.value(value: serviceLocator<GameInstallationsCubit>()),
         ],
         child: _SessionCollectionsSync(
           child: ShellServices(
@@ -118,6 +120,10 @@ class _SessionCollectionsSync extends StatelessWidget {
             case SessionLoading():
               break;
           }
+        }
+        // Os instaladores são da conta; a biblioteca os busca quando abre.
+        if (session is SessionSignedOut) {
+          context.read<GameInstallationsCubit>().reset();
         }
       },
       child: child,

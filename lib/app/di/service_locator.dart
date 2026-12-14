@@ -4,15 +4,19 @@ import '../../data/datasources/can_api_client.dart';
 import '../../data/datasources/session_token_store.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../data/repositories/collection_repository_impl.dart';
+import '../../data/repositories/game_installation_repository_impl.dart';
 import '../../data/repositories/game_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/collection_repository.dart';
+import '../../domain/repositories/game_installation_repository.dart';
 import '../../domain/repositories/game_repository.dart';
 import '../../domain/usecases/auth_usecases.dart';
 import '../../domain/usecases/catalog_usecases.dart';
 import '../../domain/usecases/collection_usecases.dart';
+import '../../domain/usecases/installation_usecases.dart';
 import '../../presentation/platform/desktop_window.dart';
 import '../../presentation/state/collections/collection_cubits.dart';
+import '../../presentation/state/installations/game_installations_cubit.dart';
 import '../../presentation/state/session/session_cubit.dart';
 import '../window/window_manager_desktop_window.dart';
 
@@ -32,7 +36,10 @@ Future<void> configureDependencies({DesktopWindow? desktopWindow}) async {
     ..registerLazySingleton<GenreRepository>(() => const GenreRepositoryImpl())
     ..registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(serviceLocator(), serviceLocator()))
     ..registerLazySingleton<CollectionRepository>(() => CollectionRepositoryImpl(serviceLocator()))
-    ..registerLazySingleton<OrderRepository>(() => OrderRepositoryImpl(serviceLocator()));
+    ..registerLazySingleton<OrderRepository>(() => OrderRepositoryImpl(serviceLocator()))
+    ..registerLazySingleton<GameInstallationRepository>(
+      () => GameInstallationRepositoryImpl(serviceLocator(), gamesDirectory: resolveDefaultGamesDirectory()),
+    );
 
   registerDomainAndPresentation(desktopWindow: desktopWindow ?? WindowManagerDesktopWindow());
 }
@@ -62,7 +69,13 @@ void registerDomainAndPresentation({required DesktopWindow desktopWindow}) {
     ..registerFactory(() => RemoveGameFromCollection(serviceLocator()))
     ..registerFactory(() => MoveWishlistGame(serviceLocator()))
     ..registerFactory(() => LaunchGame(serviceLocator()))
-    ..registerFactory(() => PlaceOrder(serviceLocator()));
+    ..registerFactory(() => PlaceOrder(serviceLocator()))
+    ..registerFactory(() => GetGamePackages(serviceLocator()))
+    ..registerFactory(() => GetInstalledGames(serviceLocator()))
+    ..registerFactory(() => InstallGame(serviceLocator()))
+    ..registerFactory(() => CancelGameInstallation(serviceLocator()))
+    ..registerFactory(() => UninstallGame(serviceLocator()))
+    ..registerFactory(() => LaunchInstalledGame(serviceLocator()));
 
   // ---------- Apresentação: estado global e janela ----------
   serviceLocator
@@ -81,5 +94,15 @@ void registerDomainAndPresentation({required DesktopWindow desktopWindow}) {
     ..registerLazySingleton(() => CartCubit(serviceLocator(), serviceLocator(), serviceLocator()))
     ..registerLazySingleton(() => WishlistCubit(serviceLocator(), serviceLocator(), serviceLocator(), serviceLocator()))
     ..registerLazySingleton(() => LibraryCubit(serviceLocator(), serviceLocator()))
+    ..registerLazySingleton(
+      () => GameInstallationsCubit(
+        getGamePackages: serviceLocator(),
+        getInstalledGames: serviceLocator(),
+        installGame: serviceLocator(),
+        cancelGameInstallation: serviceLocator(),
+        uninstallGame: serviceLocator(),
+        launchInstalledGame: serviceLocator(),
+      ),
+    )
     ..registerSingleton<DesktopWindow>(desktopWindow);
 }

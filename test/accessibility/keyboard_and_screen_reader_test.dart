@@ -171,4 +171,34 @@ void main() {
     expect(find.text('Excluir a conta maria_gamer?'), findsNothing);
     await closeCanApp(tester);
   });
+
+  testWidgets('instalar pelo teclado deixa o foco no "Jogar" do jogo instalado', (tester) async {
+    await pumpCanApp(tester, location: AppRoutes.library, isSignedIn: true, windowSize: const Size(1366, 3000));
+    final installButton = find.bySemanticsLabel(RegExp(r'^Instalar Corrida Espacial, '));
+    expect(installButton, findsOneWidget);
+
+    Focus.of(tester.element(find.descendant(of: installButton, matching: find.text('Instalar')))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settleApp(tester);
+
+    expect(find.text('Corrida Espacial instalado. Já dá para jogar.'), findsOneWidget);
+    expect(_focusedContext?.findAncestorWidgetOfExactType<CanButton>()?.semanticLabel, 'Jogar Corrida Espacial');
+    await closeCanApp(tester);
+  });
+
+  testWidgets('desinstalar pede confirmação, começando no "Cancelar"', (tester) async {
+    await pumpCanApp(tester, location: AppRoutes.library, isSignedIn: true, windowSize: const Size(1366, 3000));
+    await tester.tap(find.bySemanticsLabel('Desinstalar Cidade Livre'));
+    await settleApp(tester);
+
+    expect(find.text('Desinstalar Cidade Livre?'), findsOneWidget);
+    expect(_focusedContext?.findAncestorWidgetOfExactType<CanButton>()?.label, 'Cancelar');
+
+    await tester.tap(find.text('Desinstalar').last);
+    await settleApp(tester);
+    expect(find.text('Desinstalar Cidade Livre?'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(r'^Instalar Cidade Livre, ')), findsOneWidget);
+    await closeCanApp(tester);
+  });
 }

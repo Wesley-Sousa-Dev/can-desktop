@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -6,11 +8,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/formatting/date_format.dart';
 import '../../../core/formatting/text_format.dart';
+import '../../../domain/entities/game_installation.dart';
 import '../../../domain/entities/genre.dart';
 import '../../../domain/rules/library_rules.dart';
 import '../../navigation/app_routes.dart';
 import '../../state/collections/collection_cubits.dart';
 import '../../state/collections/collection_games_cubit.dart';
+import '../../state/installations/game_installations_cubit.dart';
 import '../../state/session/session_cubit.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_shadows.dart';
@@ -59,21 +63,91 @@ class _LibraryViewState extends State<_LibraryView> {
   String _statusMessage = '';
 
   @override
+  void initState() {
+    super.initState();
+    // Os instaladores dependem dos jogos comprados, então são buscados de novo
+    // a cada vez que a biblioteca abre.
+    context.read<GameInstallationsCubit>().load();
+  }
+
+  @override
   void dispose() {
     _searchFocusNode.dispose();
     super.dispose();
   }
 
-  void _playGame(LibraryItem item) {
-    setState(() => _statusMessage = 'Abrindo ${item.game.title}. Bom jogo!');
-    context.read<LibraryCubit>().markPlayed(item.game.id).catchError((Object error) {
-      if (mounted) {
-        setState(() {
-          _statusMessage =
-              'Não foi possível registrar a partida de ${item.game.title}. ${AppException.describe(error, fallback: 'Tente de novo.')}';
-        });
+  // Jogo instalado abre o executável de verdade. Jogo sem instalador na Can só
+  // registra a partida na API, como no site.
+  Future<void> _playGame(LibraryItem item, GameInstallationStatus installationStatus) async {
+    if (installationStatus is Installed) {
+      try {
+        await context.read<GameInstallationsCubit>().launch(item.game.id);
+      } on Object catch (error) {
+        if (mounted) {
+          setState(() {
+            _statusMessage =
+                'Não foi possível abrir ${item.game.title}. ${AppException.describe(error, fallback: 'Tente de novo.')}';
+          });
+        }
+        return;
       }
+      if (!mounted) {
+        return;
+      }
+    }
+    setState(() => _statusMessage = 'Abrindo ${item.game.title}. Bom jogo!');
+    // O jogo já abriu: registrar a partida na API não precisa segurar a tela.
+    unawaited(
+      context.read<LibraryCubit>().markPlayed(item.game.id).catchError((Object error) {
+        if (mounted) {
+          setState(() {
+            _statusMessage =
+                'Não foi possível registrar a partida de ${item.game.title}. ${AppException.describe(error, fallback: 'Tente de novo.')}';
+          });
+        }
+      }),
+    );
+  }
+
+  Future<void> _installGame(LibraryItem item) async {
+    final title = item.game.title;
+    final installations = context.read<GameInstallationsCubit>();
+    setState(() => _statusMessage = 'Baixando $title...');
+    final outcome = await installations.install(item.game.id);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _statusMessage = switch (outcome) {
+        InstallOutcome.installed => '$title instalado. Já dá para jogar.',
+        InstallOutcome.cancelled => 'Instalação de $title cancelada.',
+        InstallOutcome.failed =>
+          'Não foi possível instalar $title. ${installations.state.failures[item.game.id] ?? ''}'.trim(),
+      };
     });
+  }
+
+  Future<void> _uninstallGame(LibraryItem item) async {
+    final title = item.game.title;
+    final installations = context.read<GameInstallationsCubit>();
+    final isConfirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: AppColors.backgroundBase.withValues(alpha: 0.85),
+      builder: (dialogContext) => _UninstallDialog(gameTitle: title),
+    );
+    if (isConfirmed != true) {
+      return;
+    }
+    String message;
+    try {
+      await installations.uninstall(item.game.id);
+      message = '$title desinstalado. Ele continua na biblioteca para instalar de novo.';
+    } on Object catch (error) {
+      message = 'Não foi possível desinstalar $title. ${AppException.describe(error, fallback: 'Tente de novo.')}';
+    }
+    if (mounted) {
+      setState(() => _statusMessage = message);
+    }
   }
 
   void _clearFilters() {
@@ -88,6 +162,7 @@ class _LibraryViewState extends State<_LibraryView> {
   Widget build(BuildContext context) {
     final state = context.watch<CollectionGamesCubit>().state;
     final session = context.watch<SessionCubit>().state;
+    final installations = context.watch<GameInstallationsCubit>().state;
     // A biblioteca vem da API depois que a tela abre. Sem esta espera, a tela
     // piscaria "biblioteca vazia" antes de carregar.
     if (state.viewState != CollectionViewState.ready || session is! SessionSignedIn) {
@@ -106,6 +181,23 @@ class _LibraryViewState extends State<_LibraryView> {
     final resultCountText = hasFilters
         ? 'Mostrando ${visibleItems.length} de ${formatGameCount(allItems.length)}'
         : formatGameCount(allItems.length);
+
+    Widget buildGameCard(LibraryItem item) {
+      final installationStatus = installations.statusOf(item.game.id);
+      return _LibraryGameCard(
+        key: ValueKey(item.game.id),
+        item: item,
+        layout: _layout,
+        actions: _LibraryGameActions(
+          gameTitle: item.game.title,
+          status: installationStatus,
+          onPlay: () => _playGame(item, installationStatus),
+          onInstall: () => _installGame(item),
+          onCancelInstallation: () => context.read<GameInstallationsCubit>().cancel(item.game.id),
+          onUninstall: () => _uninstallGame(item),
+        ),
+      );
+    }
 
     return PageScaffold(
       title: 'Biblioteca',
@@ -164,29 +256,13 @@ class _LibraryViewState extends State<_LibraryView> {
           else if (_layout == LibraryLayout.grid)
             CanGrid(
               columns: context.isLargeWindow ? 4 : 3,
-              children: [
-                for (final item in visibleItems)
-                  _LibraryGameCard(
-                    key: ValueKey(item.game.id),
-                    item: item,
-                    layout: _layout,
-                    onPlay: () => _playGame(item),
-                  ),
-              ],
+              children: [for (final item in visibleItems) buildGameCard(item)],
             )
           else
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
-              children: [
-                for (final item in visibleItems)
-                  _LibraryGameCard(
-                    key: ValueKey(item.game.id),
-                    item: item,
-                    layout: _layout,
-                    onPlay: () => _playGame(item),
-                  ),
-              ],
+              children: [for (final item in visibleItems) buildGameCard(item)],
             ),
         ],
       ],
@@ -324,11 +400,13 @@ String _describeLastPlayed(LibraryItem item) {
 
 /// Card de um jogo da biblioteca, em grade (como a da Steam) ou em lista.
 class _LibraryGameCard extends StatelessWidget {
-  const _LibraryGameCard({super.key, required this.item, required this.layout, required this.onPlay});
+  const _LibraryGameCard({super.key, required this.item, required this.layout, required this.actions});
 
   final LibraryItem item;
   final LibraryLayout layout;
-  final VoidCallback onPlay;
+
+  /// Jogar, instalar ou acompanhar a instalação.
+  final Widget actions;
 
   @override
   Widget build(BuildContext context) {
@@ -356,14 +434,6 @@ class _LibraryGameCard extends StatelessWidget {
       hoverColor: AppColors.primaryFocus,
       isAlwaysUnderlined: false,
       onPressed: openGame,
-    );
-    final playButton = CanButton(
-      label: 'Jogar',
-      semanticLabel: 'Jogar ${game.title}',
-      style: CanButtonStyle.cta,
-      horizontalPadding: 16,
-      leading: const FilledPlayIcon(color: AppColors.onAccent),
-      onPressed: onPlay,
     );
 
     if (layout == LibraryLayout.list) {
@@ -397,7 +467,8 @@ class _LibraryGameCard extends StatelessWidget {
                 ],
               ),
             ),
-            playButton,
+            // Largura fixa: a barra de progresso e o "Instalar" precisam de espaço.
+            SizedBox(width: 224, child: actions),
           ],
         ),
       );
@@ -439,8 +510,274 @@ class _LibraryGameCard extends StatelessWidget {
               ),
             ],
           ),
-          Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 12), child: playButton),
+          Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 12), child: actions),
         ],
+      ),
+    );
+  }
+}
+
+// Qual controle é o principal em cada situação. Quando ele muda (o "Instalar"
+// vira o "Cancelar", que vira o "Jogar"), o foco do teclado vai junto.
+String _mainControlOf(GameInstallationStatus status) => switch (status) {
+  InstallationUnavailable() || Installed() => 'play',
+  ReadyToInstall() => 'install',
+  Installing(:final progress) => progress.stage == InstallStage.downloading ? 'cancel' : 'busy',
+};
+
+/// Ações de um jogo da biblioteca conforme a instalação neste computador.
+class _LibraryGameActions extends StatefulWidget {
+  const _LibraryGameActions({
+    required this.gameTitle,
+    required this.status,
+    required this.onPlay,
+    required this.onInstall,
+    required this.onCancelInstallation,
+    required this.onUninstall,
+  });
+
+  final String gameTitle;
+  final GameInstallationStatus status;
+  final VoidCallback onPlay;
+  final VoidCallback onInstall;
+  final VoidCallback onCancelInstallation;
+  final VoidCallback onUninstall;
+
+  @override
+  State<_LibraryGameActions> createState() => _LibraryGameActionsState();
+}
+
+class _LibraryGameActionsState extends State<_LibraryGameActions> {
+  // Um só nó para o controle principal: só existe um de cada vez.
+  final FocusNode _mainControlFocusNode = FocusNode(debugLabel: 'library-game-main-control');
+  bool _containsFocus = false;
+  bool _isFocusPending = false;
+
+  @override
+  void didUpdateWidget(covariant _LibraryGameActions oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Sem isto, o botão em foco some e o teclado volta ao início da tela.
+    if (_mainControlOf(oldWidget.status) != _mainControlOf(widget.status) && (_containsFocus || _isFocusPending)) {
+      _isFocusPending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _moveFocusToMainControl());
+    }
+  }
+
+  void _moveFocusToMainControl() {
+    if (!mounted || !_isFocusPending) {
+      return;
+    }
+    // Se a pessoa já foi para outro controle, o foco fica onde ela está.
+    final focusedNode = FocusManager.instance.primaryFocus;
+    if (focusedNode != null && focusedNode is! FocusScopeNode && !_containsFocus) {
+      _isFocusPending = false;
+      return;
+    }
+    // Enquanto confere e extrai não há controle: o foco espera pelo "Jogar".
+    if (_mainControlFocusNode.context != null) {
+      _mainControlFocusNode.requestFocus();
+      _isFocusPending = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _mainControlFocusNode.dispose();
+    super.dispose();
+  }
+
+  Widget _buildPlayButton() {
+    return CanButton(
+      label: 'Jogar',
+      semanticLabel: 'Jogar ${widget.gameTitle}',
+      style: CanButtonStyle.cta,
+      horizontalPadding: 16,
+      leading: const FilledPlayIcon(color: AppColors.onAccent),
+      focusNode: _mainControlFocusNode,
+      onPressed: widget.onPlay,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.gameTitle;
+    final content = switch (widget.status) {
+      InstallationUnavailable() => _buildPlayButton(),
+      Installed() => Row(
+        spacing: 8,
+        children: [
+          Expanded(child: _buildPlayButton()),
+          CanIconButton(
+            icon: LucideIcons.trash2,
+            iconSize: 20,
+            semanticLabel: 'Desinstalar $title',
+            tooltip: 'Desinstalar',
+            onPressed: widget.onUninstall,
+          ),
+        ],
+      ),
+      ReadyToInstall(:final gamePackage, :final failureMessage) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          CanButton(
+            label: 'Instalar',
+            semanticLabel: 'Instalar $title, ${formatFileSize(gamePackage.sizeInBytes)}',
+            style: CanButtonStyle.cta,
+            horizontalPadding: 16,
+            leadingIcon: LucideIcons.download,
+            focusNode: _mainControlFocusNode,
+            onPressed: widget.onInstall,
+          ),
+          ExcludeSemantics(
+            child: Text(
+              'Download de ${formatFileSize(gamePackage.sizeInBytes)}',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.small.withColor(AppColors.subtitle),
+            ),
+          ),
+          if (failureMessage != null) FieldErrorText(failureMessage),
+        ],
+      ),
+      Installing(:final progress) => _InstallProgressView(
+        gameTitle: title,
+        progress: progress,
+        cancelFocusNode: _mainControlFocusNode,
+        onCancel: widget.onCancelInstallation,
+      ),
+    };
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (hasFocus) => _containsFocus = hasFocus,
+      child: content,
+    );
+  }
+}
+
+/// Barra de progresso da instalação, com o "Cancelar" enquanto baixa.
+class _InstallProgressView extends StatelessWidget {
+  const _InstallProgressView({
+    required this.gameTitle,
+    required this.progress,
+    required this.cancelFocusNode,
+    required this.onCancel,
+  });
+
+  final String gameTitle;
+  final InstallProgress progress;
+  final FocusNode cancelFocusNode;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = progress.fraction;
+    final description = switch (progress.stage) {
+      InstallStage.downloading => fraction == null ? 'Baixando...' : 'Baixando ${(fraction * 100).floor()}%',
+      InstallStage.verifying => 'Conferindo o download...',
+      InstallStage.extracting => 'Instalando...',
+    };
+    // Sem percentual, a barra fica em movimento. Quem pede menos movimento no
+    // Windows vê só o texto.
+    final showsBar = fraction != null || !MediaQuery.disableAnimationsOf(context);
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          // Um nó só para o leitor de tela: "Instalação de Mindustry, Baixando 45%".
+          child: Semantics(
+            container: true,
+            label: 'Instalação de $gameTitle',
+            value: description,
+            child: ExcludeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: [
+                  Text(description, style: AppTextStyles.small.emphasized),
+                  if (showsBar)
+                    ClipRRect(
+                      borderRadius: AppRadii.fullAll,
+                      child: LinearProgressIndicator(
+                        value: fraction,
+                        minHeight: 8,
+                        backgroundColor: AppColors.border,
+                        color: AppColors.primaryFocus,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (progress.stage == InstallStage.downloading)
+          CanIconButton(
+            icon: LucideIcons.x,
+            iconSize: 20,
+            semanticLabel: 'Cancelar a instalação de $gameTitle',
+            tooltip: 'Cancelar',
+            focusNode: cancelFocusNode,
+            onPressed: onCancel,
+          ),
+      ],
+    );
+  }
+}
+
+/// Confirmação antes de apagar os arquivos do jogo, com o foco em "Cancelar".
+class _UninstallDialog extends StatelessWidget {
+  const _UninstallDialog({required this.gameTitle});
+
+  final String gameTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = 'Desinstalar $gameTitle?';
+    return Dialog(
+      backgroundColor: AppColors.panel,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 448),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Semantics(
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: title,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: AppTextStyles.xLarge),
+                const SizedBox(height: 8),
+                Text(
+                  'Os arquivos do jogo serão apagados deste computador. O jogo continua na sua biblioteca, '
+                  'e você pode instalar de novo quando quiser.',
+                  style: AppTextStyles.medium,
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: 12,
+                  children: [
+                    CanButton(
+                      label: 'Cancelar',
+                      style: CanButtonStyle.secondary,
+                      autofocus: true,
+                      onPressed: () => Navigator.of(context).pop(false),
+                    ),
+                    CanButton(
+                      label: 'Desinstalar',
+                      style: CanButtonStyle.destructive,
+                      leadingIcon: LucideIcons.trash2,
+                      onPressed: () => Navigator.of(context).pop(true),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

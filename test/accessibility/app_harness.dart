@@ -6,12 +6,14 @@ import 'package:can_desktop/data/datasources/genre_local_data_source.dart';
 import 'package:can_desktop/data/repositories/game_repository_impl.dart';
 import 'package:can_desktop/domain/entities/collection_entry.dart';
 import 'package:can_desktop/domain/entities/game.dart';
+import 'package:can_desktop/domain/entities/game_installation.dart';
 import 'package:can_desktop/domain/entities/genre.dart';
 import 'package:can_desktop/domain/entities/money.dart';
 import 'package:can_desktop/domain/entities/order.dart';
 import 'package:can_desktop/domain/entities/user_profile.dart';
 import 'package:can_desktop/domain/repositories/auth_repository.dart';
 import 'package:can_desktop/domain/repositories/collection_repository.dart';
+import 'package:can_desktop/domain/repositories/game_installation_repository.dart';
 import 'package:can_desktop/domain/repositories/game_repository.dart';
 import 'package:can_desktop/presentation/platform/desktop_window.dart';
 import 'package:flutter/material.dart';
@@ -249,6 +251,35 @@ class _FakeCollectionRepository implements CollectionRepository {
   }
 }
 
+// Na biblioteca, o jogo 7 tem instalador e o 4 já está instalado: a tela
+// mostra o "Instalar", o "Jogar" e o "Desinstalar".
+class _FakeGameInstallationRepository implements GameInstallationRepository {
+  static const _installedGame = InstalledGame(gameId: '4', version: '1.0', executablePath: r'C:\Jogos\4\Jogo.exe');
+
+  @override
+  Future<List<GamePackage>> getAvailablePackages() async => const [
+    GamePackage(gameId: '4', version: '1.0', executable: 'Jogo.exe', sizeInBytes: 52428800, sha256: 'abc'),
+    GamePackage(gameId: '7', version: '1.0', executable: 'Jogo.exe', sizeInBytes: 123456789, sha256: 'def'),
+  ];
+
+  @override
+  Future<Map<String, InstalledGame>> getInstalledGames() async => const {'4': _installedGame};
+
+  @override
+  Future<InstalledGame> install(GamePackage gamePackage, {required void Function(InstallProgress) onProgress}) async {
+    return InstalledGame(gameId: gamePackage.gameId, version: gamePackage.version, executablePath: 'Jogo.exe');
+  }
+
+  @override
+  void cancelInstallation(String gameId) {}
+
+  @override
+  Future<void> uninstall(String gameId) async {}
+
+  @override
+  Future<void> launch(InstalledGame installedGame) async {}
+}
+
 class _FakeOrderRepository implements OrderRepository {
   @override
   Future<Order> placeOrder(OrderRequest orderRequest) async => Order(
@@ -270,7 +301,8 @@ Future<void> _registerFakeDependencies({required bool isSignedIn}) async {
     ..registerLazySingleton<GenreRepository>(() => const GenreRepositoryImpl())
     ..registerLazySingleton<AuthRepository>(() => _FakeAuthRepository(isSignedIn: isSignedIn))
     ..registerLazySingleton<CollectionRepository>(_FakeCollectionRepository.new)
-    ..registerLazySingleton<OrderRepository>(_FakeOrderRepository.new);
+    ..registerLazySingleton<OrderRepository>(_FakeOrderRepository.new)
+    ..registerLazySingleton<GameInstallationRepository>(_FakeGameInstallationRepository.new);
   registerDomainAndPresentation(desktopWindow: NoopDesktopWindow());
 }
 
