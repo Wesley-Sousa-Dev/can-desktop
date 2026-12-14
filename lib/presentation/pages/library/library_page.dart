@@ -76,24 +76,22 @@ class _LibraryViewState extends State<_LibraryView> {
     super.dispose();
   }
 
-  // Jogo instalado abre o executável de verdade. Jogo sem instalador na Can só
-  // registra a partida na API, como no site.
-  Future<void> _playGame(LibraryItem item, GameInstallationStatus installationStatus) async {
-    if (installationStatus is Installed) {
-      try {
-        await context.read<GameInstallationsCubit>().launch(item.game.id);
-      } on Object catch (error) {
-        if (mounted) {
-          setState(() {
-            _statusMessage =
-                'Não foi possível abrir ${item.game.title}. ${AppException.describe(error, fallback: 'Tente de novo.')}';
-          });
-        }
-        return;
+  // Só um jogo instalado tem "Jogar": ele abre o executável e registra a
+  // partida na API, para a ordem por atividade recente.
+  Future<void> _playGame(LibraryItem item) async {
+    try {
+      await context.read<GameInstallationsCubit>().launch(item.game.id);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _statusMessage =
+              'Não foi possível abrir ${item.game.title}. ${AppException.describe(error, fallback: 'Tente de novo.')}';
+        });
       }
-      if (!mounted) {
-        return;
-      }
+      return;
+    }
+    if (!mounted) {
+      return;
     }
     setState(() => _statusMessage = 'Abrindo ${item.game.title}. Bom jogo!');
     // O jogo já abriu: registrar a partida na API não precisa segurar a tela.
@@ -183,18 +181,18 @@ class _LibraryViewState extends State<_LibraryView> {
         : formatGameCount(allItems.length);
 
     Widget buildGameCard(LibraryItem item) {
-      final installationStatus = installations.statusOf(item.game.id);
       return _LibraryGameCard(
         key: ValueKey(item.game.id),
         item: item,
         layout: _layout,
         actions: _LibraryGameActions(
           gameTitle: item.game.title,
-          status: installationStatus,
-          onPlay: () => _playGame(item, installationStatus),
+          status: installations.statusOf(item.game.id),
+          onPlay: () => _playGame(item),
           onInstall: () => _installGame(item),
           onCancelInstallation: () => context.read<GameInstallationsCubit>().cancel(item.game.id),
           onUninstall: () => _uninstallGame(item),
+          onRetry: () => context.read<GameInstallationsCubit>().load(),
         ),
       );
     }
@@ -520,12 +518,39 @@ class _LibraryGameCard extends StatelessWidget {
 // Qual controle é o principal em cada situação. Quando ele muda (o "Instalar"
 // vira o "Cancelar", que vira o "Jogar"), o foco do teclado vai junto.
 String _mainControlOf(GameInstallationStatus status) => switch (status) {
-  InstallationUnavailable() || Installed() => 'play',
+  CheckingInstallation() => 'none',
+  InstallationUnavailable() => 'retry',
+  Installed() => 'play',
   ReadyToInstall() => 'install',
   Installing(:final progress) => progress.stage == InstallStage.downloading ? 'cancel' : 'busy',
 };
 
-/// Ações de um jogo da biblioteca conforme a instalação neste computador.
+/// Linha curta abaixo do botão que diz a situação do jogo neste computador.
+class _InstallationCaption extends StatelessWidget {
+  const _InstallationCaption(this.text, {this.icon});
+
+  final String text;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTextStyles.small.withColor(AppColors.subtitle);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 6,
+      children: [
+        if (icon != null) Icon(icon, size: 16, color: AppColors.cta),
+        Flexible(
+          child: Text(text, textAlign: TextAlign.center, style: style),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ações de um jogo da biblioteca conforme a instalação neste computador:
+/// "Instalar" (roxo) enquanto o jogo não está no computador e "Jogar" (verde)
+/// depois de instalado, como nas lojas de jogos.
 class _LibraryGameActions extends StatefulWidget {
   const _LibraryGameActions({
     required this.gameTitle,
@@ -534,6 +559,7 @@ class _LibraryGameActions extends StatefulWidget {
     required this.onInstall,
     required this.onCancelInstallation,
     required this.onUninstall,
+    required this.onRetry,
   });
 
   final String gameTitle;
@@ -542,6 +568,9 @@ class _LibraryGameActions extends StatefulWidget {
   final VoidCallback onInstall;
   final VoidCallback onCancelInstallation;
   final VoidCallback onUninstall;
+
+  /// Busca os instaladores de novo, quando a API não respondeu.
+  final VoidCallback onRetry;
 
   @override
   State<_LibraryGameActions> createState() => _LibraryGameActionsState();
@@ -586,34 +615,61 @@ class _LibraryGameActionsState extends State<_LibraryGameActions> {
     super.dispose();
   }
 
-  Widget _buildPlayButton() {
-    return CanButton(
-      label: 'Jogar',
-      semanticLabel: 'Jogar ${widget.gameTitle}',
-      style: CanButtonStyle.cta,
-      horizontalPadding: 16,
-      leading: const FilledPlayIcon(color: AppColors.onAccent),
-      focusNode: _mainControlFocusNode,
-      onPressed: widget.onPlay,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final title = widget.gameTitle;
     final content = switch (widget.status) {
-      InstallationUnavailable() => _buildPlayButton(),
-      Installed() => Row(
-        spacing: 8,
+      // Mesma altura de um botão, para o card não pular quando a API responder.
+      CheckingInstallation() => const SizedBox(
+        height: AppSizes.minTarget,
+        child: Center(child: _InstallationCaption('Verificando a instalação...')),
+      ),
+      InstallationUnavailable(:final isLoadFailure) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
         children: [
-          Expanded(child: _buildPlayButton()),
-          CanIconButton(
-            icon: LucideIcons.trash2,
-            iconSize: 20,
-            semanticLabel: 'Desinstalar $title',
-            tooltip: 'Desinstalar',
-            onPressed: widget.onUninstall,
+          CanButton(
+            label: 'Tentar de novo',
+            semanticLabel: 'Buscar o instalador de $title de novo',
+            style: CanButtonStyle.secondary,
+            horizontalPadding: 16,
+            leadingIcon: LucideIcons.refreshCw,
+            focusNode: _mainControlFocusNode,
+            onPressed: widget.onRetry,
           ),
+          _InstallationCaption(
+            isLoadFailure ? 'Não foi possível buscar o instalador.' : 'Instalador indisponível no momento.',
+          ),
+        ],
+      ),
+      Installed() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: CanButton(
+                  label: 'Jogar',
+                  semanticLabel: 'Jogar ${widget.gameTitle}',
+                  style: CanButtonStyle.cta,
+                  horizontalPadding: 16,
+                  leading: const FilledPlayIcon(color: AppColors.onAccent),
+                  focusNode: _mainControlFocusNode,
+                  onPressed: widget.onPlay,
+                ),
+              ),
+              CanIconButton(
+                icon: LucideIcons.trash2,
+                iconSize: 20,
+                semanticLabel: 'Desinstalar $title',
+                tooltip: 'Desinstalar',
+                onPressed: widget.onUninstall,
+              ),
+            ],
+          ),
+          const _InstallationCaption('Instalado neste computador', icon: LucideIcons.circleCheck),
         ],
       ),
       ReadyToInstall(:final gamePackage, :final failureMessage) => Column(
@@ -623,19 +679,14 @@ class _LibraryGameActionsState extends State<_LibraryGameActions> {
           CanButton(
             label: 'Instalar',
             semanticLabel: 'Instalar $title, ${formatFileSize(gamePackage.sizeInBytes)}',
-            style: CanButtonStyle.cta,
+            style: CanButtonStyle.primary,
             horizontalPadding: 16,
             leadingIcon: LucideIcons.download,
             focusNode: _mainControlFocusNode,
             onPressed: widget.onInstall,
           ),
-          ExcludeSemantics(
-            child: Text(
-              'Download de ${formatFileSize(gamePackage.sizeInBytes)}',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.small.withColor(AppColors.subtitle),
-            ),
-          ),
+          // O tamanho já está no nome do botão para o leitor de tela.
+          ExcludeSemantics(child: _InstallationCaption('Não instalado · ${formatFileSize(gamePackage.sizeInBytes)}')),
           if (failureMessage != null) FieldErrorText(failureMessage),
         ],
       ),

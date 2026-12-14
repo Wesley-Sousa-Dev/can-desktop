@@ -45,12 +45,33 @@ void main() {
     launchInstalledGame: LaunchInstalledGame(repository),
   );
 
-  test('sem instalador, o jogo continua com o "Jogar" de antes', () async {
+  test('antes da resposta da API, a biblioteca mostra que está verificando', () {
+    expect(buildCubit().state.statusOf('1127400'), isA<CheckingInstallation>());
+  });
+
+  test('sem instalador, o jogo fica indisponível, e não com um "Jogar" que não abre nada', () async {
     final cubit = buildCubit();
     await cubit.load();
 
-    expect(cubit.state.statusOf('outro-jogo'), isA<InstallationUnavailable>());
+    expect(
+      cubit.state.statusOf('outro-jogo'),
+      isA<InstallationUnavailable>().having((status) => status.isLoadFailure, 'falha da API', isFalse),
+    );
     expect(cubit.state.statusOf('1127400'), isA<ReadyToInstall>());
+  });
+
+  test('se a API não responde, o jogo pede "Tentar de novo", mas o instalado continua abrindo', () async {
+    when(() => repository.getAvailablePackages()).thenThrow(const AppException(0, 'Sem conexão.'));
+    when(() => repository.getInstalledGames()).thenAnswer((_) async => {'1127400': _installedMindustry});
+    final cubit = buildCubit();
+
+    await cubit.load();
+
+    expect(
+      cubit.state.statusOf('outro-jogo'),
+      isA<InstallationUnavailable>().having((status) => status.isLoadFailure, 'falha da API', isTrue),
+    );
+    expect(cubit.state.statusOf('1127400'), isA<Installed>());
   });
 
   test('uma falha da API mantém os instaladores que já tinham vindo', () async {

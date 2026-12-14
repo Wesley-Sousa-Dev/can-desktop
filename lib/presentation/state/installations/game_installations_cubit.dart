@@ -10,9 +10,17 @@ sealed class GameInstallationStatus {
   const GameInstallationStatus();
 }
 
-/// O jogo não tem instalador na Can.
+/// Os instaladores ainda estão vindo da API.
+class CheckingInstallation extends GameInstallationStatus {
+  const CheckingInstallation();
+}
+
+/// Sem instalador para o jogo: a API não respondeu ([isLoadFailure]) ou não
+/// tem o pacote dele.
 class InstallationUnavailable extends GameInstallationStatus {
-  const InstallationUnavailable();
+  const InstallationUnavailable({required this.isLoadFailure});
+
+  final bool isLoadFailure;
 }
 
 /// Tem instalador e ainda não está instalado. [failureMessage] diz por que a
@@ -38,19 +46,25 @@ class Installed extends GameInstallationStatus {
 
 enum InstallOutcome { installed, cancelled, failed }
 
+/// Como foi a última busca dos instaladores na API.
+enum PackagesLoad { notLoaded, loading, loaded, failed }
+
 class GameInstallationsState extends Equatable {
   const GameInstallationsState({
+    this.packagesLoad = PackagesLoad.notLoaded,
     this.packages = const {},
     this.installedGames = const {},
     this.activeInstallations = const {},
     this.failures = const {},
   });
 
+  final PackagesLoad packagesLoad;
   final Map<String, GamePackage> packages;
   final Map<String, InstalledGame> installedGames;
   final Map<String, InstallProgress> activeInstallations;
   final Map<String, String> failures;
 
+  // Um jogo instalado abre mesmo sem a API: os arquivos estão no computador.
   GameInstallationStatus statusOf(String gameId) {
     if (activeInstallations[gameId] case final progress?) {
       return Installing(progress);
@@ -61,16 +75,22 @@ class GameInstallationsState extends Equatable {
     if (packages[gameId] case final gamePackage?) {
       return ReadyToInstall(gamePackage, failureMessage: failures[gameId]);
     }
-    return const InstallationUnavailable();
+    return switch (packagesLoad) {
+      PackagesLoad.notLoaded || PackagesLoad.loading => const CheckingInstallation(),
+      PackagesLoad.failed => const InstallationUnavailable(isLoadFailure: true),
+      PackagesLoad.loaded => const InstallationUnavailable(isLoadFailure: false),
+    };
   }
 
   GameInstallationsState copyWith({
+    PackagesLoad? packagesLoad,
     Map<String, GamePackage>? packages,
     Map<String, InstalledGame>? installedGames,
     Map<String, InstallProgress>? activeInstallations,
     Map<String, String>? failures,
   }) {
     return GameInstallationsState(
+      packagesLoad: packagesLoad ?? this.packagesLoad,
       packages: packages ?? this.packages,
       installedGames: installedGames ?? this.installedGames,
       activeInstallations: activeInstallations ?? this.activeInstallations,
@@ -79,7 +99,7 @@ class GameInstallationsState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [packages, installedGames, activeInstallations, failures];
+  List<Object?> get props => [packagesLoad, packages, installedGames, activeInstallations, failures];
 }
 
 Map<String, T> _without<T>(Map<String, T> map, String key) => {...map}..remove(key);
@@ -104,8 +124,10 @@ class GameInstallationsCubit extends Cubit<GameInstallationsState> {
   final LaunchInstalledGame _launchInstalledGame;
 
   /// Busca os instaladores na API e o que já está instalado. Uma falha da API
-  /// não impede a biblioteca de abrir: os jogos só ficam sem o "Instalar".
+  /// não impede a biblioteca de abrir: os jogos instalados continuam abrindo,
+  /// e os outros mostram o "Tentar de novo".
   Future<void> load() async {
+    emit(state.copyWith(packagesLoad: PackagesLoad.loading));
     Map<String, InstalledGame> installedGames;
     try {
       installedGames = await _getInstalledGames();
@@ -113,18 +135,21 @@ class GameInstallationsCubit extends Cubit<GameInstallationsState> {
       installedGames = state.installedGames;
     }
     Map<String, GamePackage> packages;
+    PackagesLoad packagesLoad;
     try {
       packages = {for (final gamePackage in await _getGamePackages()) gamePackage.gameId: gamePackage};
+      packagesLoad = PackagesLoad.loaded;
     } on AppException {
       packages = state.packages;
+      packagesLoad = PackagesLoad.failed;
     }
     if (!isClosed) {
-      emit(state.copyWith(packages: packages, installedGames: installedGames));
+      emit(state.copyWith(packagesLoad: packagesLoad, packages: packages, installedGames: installedGames));
     }
   }
 
   /// Ao sair da conta, os instaladores somem; os jogos continuam no disco.
-  void reset() => emit(state.copyWith(packages: const {}, failures: const {}));
+  void reset() => emit(state.copyWith(packagesLoad: PackagesLoad.notLoaded, packages: const {}, failures: const {}));
 
   Future<InstallOutcome> install(String gameId) async {
     final gamePackage = state.packages[gameId];
