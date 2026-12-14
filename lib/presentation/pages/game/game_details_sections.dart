@@ -142,27 +142,32 @@ class AboutSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(title: 'Sobre este jogo'),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 20,
-          children: [
-            for (final section in sections)
-              // Largura de leitura confortável (max-w-prose, cerca de 65 caracteres).
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 650),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 12,
-                  children: [
-                    if (showsSectionTitles)
-                      Semantics(header: true, child: Text(section.title, style: AppTextStyles.large.emphasized)),
-                    // Texto principal de leitura na cor de título: contraste de 17:1 (AAA).
-                    for (final paragraph in _splitIntoParagraphs(section.text))
-                      SelectableText(paragraph, style: AppTextStyles.medium),
-                  ],
+        // O texto continua selecionável com o mouse, mas cada parágrafo é um
+        // texto comum: com SelectableText, cada um virava um campo somente
+        // leitura, com parada própria no Tab e anunciado como campo de edição.
+        SelectionArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 20,
+            children: [
+              for (final section in sections)
+                // Largura de leitura confortável (max-w-prose, cerca de 65 caracteres).
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 650),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 12,
+                    children: [
+                      if (showsSectionTitles)
+                        Semantics(header: true, child: Text(section.title, style: AppTextStyles.large.emphasized)),
+                      // Texto principal de leitura na cor de título: contraste de 17:1 (AAA).
+                      for (final paragraph in _splitIntoParagraphs(section.text))
+                        Text(paragraph, style: AppTextStyles.medium),
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ],
     );
