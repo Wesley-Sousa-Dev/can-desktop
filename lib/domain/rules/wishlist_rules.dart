@@ -68,7 +68,7 @@ List<WishlistItem> buildWishlistItems(List<CollectionEntry> entries, List<GameSh
   return items;
 }
 
-// A busca olha o nome, os marcadores e os gêneros, como a da Steam.
+// A busca olha o nome, as categorias e os gêneros, como a da Steam.
 bool _matchesSearchTerm(GameShowcase game, String searchTerm) {
   final normalizedSearchTerm = normalizeForSearch(searchTerm);
   if (normalizedSearchTerm.isEmpty) {

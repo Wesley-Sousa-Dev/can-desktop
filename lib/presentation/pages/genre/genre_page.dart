@@ -291,7 +291,7 @@ class _GenreCatalogSectionState extends State<_GenreCatalogSection> {
                   child: SearchField(
                     label: 'Buscar nesta lista',
                     value: _filters.searchTerm,
-                    placeholder: 'Nome, marcador ou estúdio',
+                    placeholder: 'Nome, categoria ou desenvolvedora',
                     focusNode: _searchFocusNode,
                     onChanged: (searchTerm) => setState(() => _filters = _filters.copyWith(searchTerm: searchTerm)),
                   ),

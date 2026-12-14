@@ -206,7 +206,8 @@ class GameShowcaseRow extends StatelessWidget {
 
   static const int _thumbnailsShown = 3;
 
-  // A Steam manda de 10 a 15 marcadores por jogo; como na lista dela, só os primeiros aparecem.
+  // A API junta gêneros e categorias da Steam, e um jogo pode ter mais de 10;
+  // como na lista da Steam, só as primeiras aparecem.
   static const int _tagsShown = 6;
 
   final GameShowcase game;
@@ -303,7 +304,7 @@ class GameShowcaseRow extends StatelessWidget {
                         defaultVerticalAlignment: TableCellVerticalAlignment.top,
                         children: [
                           detailRow(
-                            'Marcadores',
+                            'Categorias',
                             Wrap(
                               spacing: 4,
                               runSpacing: 4,

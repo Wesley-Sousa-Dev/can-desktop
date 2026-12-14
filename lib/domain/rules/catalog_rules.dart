@@ -37,7 +37,7 @@ int _getSearchRelevance(GameShowcase game, String searchTerm) {
   return otherTexts.any((text) => normalizeForSearch(text).contains(normalizedSearchTerm)) ? 1 : 0;
 }
 
-/// O nome vale mais que marcador, gênero ou estúdio; no empate, fica a ordem recomendada.
+/// O nome vale mais que categoria, gênero ou desenvolvedora; no empate, fica a ordem recomendada.
 List<T> _sortByRelevance<T extends GameShowcase>(List<T> games, String searchTerm) {
   return stableSorted(
     games,

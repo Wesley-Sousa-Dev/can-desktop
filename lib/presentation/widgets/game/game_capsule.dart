@@ -37,7 +37,7 @@ const double _expansionOverflow = 24;
 String _describeExpandedContent(GameShowcase game) {
   final sentences = <String>[
     if (game.genres.isNotEmpty) 'Gêneros: ${formatConjunctionList(game.genres.map((genre) => genre.name).toList())}.',
-    if (game.tags.isNotEmpty) 'Marcadores: ${formatConjunctionList(game.tags.take(_tagsShown).toList())}.',
+    if (game.tags.isNotEmpty) 'Categorias: ${formatConjunctionList(game.tags.take(_tagsShown).toList())}.',
     if (game.reviewSummary case final reviewSummary?)
       'Análises: ${getReviewLabel(reviewSummary)}, ${formatCount(reviewSummary.totalReviews)}.',
     if (game.releaseDate case final releaseDate?) 'Lançamento: ${formatShortDate(releaseDate)}.',
@@ -47,7 +47,7 @@ String _describeExpandedContent(GameShowcase game) {
 
 /// Cápsula de jogo como a da Steam: capa, nome e preço. Com o mouse em cima
 /// ou o foco do teclado, ela cresce no lugar e mostra uma captura de tela, os
-/// gêneros, os marcadores, as análises e a data de lançamento. Segue a WCAG 1.4.13: o mouse pode passear pela
+/// gêneros, as categorias, as análises e a data de lançamento. Segue a WCAG 1.4.13: o mouse pode passear pela
 /// versão ampliada, o Esc a fecha e ela só some quando o mouse ou o foco saem.
 class GameCapsule extends StatefulWidget {
   const GameCapsule({super.key, required this.game, required this.size});

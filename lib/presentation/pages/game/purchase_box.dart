@@ -45,7 +45,7 @@ class _PurchaseBoxState extends State<PurchaseBox> {
     super.dispose();
   }
 
-  // O botão some e dá lugar ao link "No carrinho". Sem levar o foco para o
+  // O botão some e dá lugar ao link "Ver carrinho". Sem levar o foco para o
   // link novo, o teclado voltaria ao início da tela.
   void _addToCart() {
     setState(() => _statusMessage = '${_game.title} foi adicionado ao carrinho.');

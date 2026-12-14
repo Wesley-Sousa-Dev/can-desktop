@@ -82,7 +82,7 @@ class _WishlistToolbarState extends State<WishlistToolbar> {
                 child: SearchField(
                   label: 'Buscar na lista',
                   value: widget.filters.searchTerm,
-                  placeholder: 'Nome, marcador ou gênero',
+                  placeholder: 'Nome, categoria ou gênero',
                   focusNode: widget.searchFocusNode,
                   onChanged: (searchTerm) => widget.onFiltersChange(widget.filters.copyWith(searchTerm: searchTerm)),
                 ),
@@ -182,7 +182,8 @@ class WishlistItemRow extends StatelessWidget {
     required this.onDropped,
   });
 
-  // A Steam manda de 10 a 15 marcadores por jogo; a linha mostra só os primeiros.
+  // A API junta gêneros e categorias da Steam, e um jogo pode ter mais de 10;
+  // a linha mostra só as primeiras.
   static const int _tagsShown = 6;
 
   final WishlistItem item;
@@ -213,7 +214,6 @@ class WishlistItemRow extends StatelessWidget {
     if (isInLibrary) {
       return CanButton(
         label: 'Ver biblioteca',
-        semanticLabel: 'Ver biblioteca',
         isLink: true,
         style: CanButtonStyle.done,
         horizontalPadding: 16,
@@ -225,7 +225,6 @@ class WishlistItemRow extends StatelessWidget {
     if (isInCart) {
       return CanButton(
         label: 'Ver carrinho',
-        semanticLabel: 'Ver carrinho',
         isLink: true,
         style: CanButtonStyle.done,
         horizontalPadding: 16,
@@ -390,7 +389,7 @@ class WishlistItemRow extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    Text('MARCADORES:', style: AppTextStyles.small.withColor(AppColors.subtitle)),
+                    Text('CATEGORIAS:', style: AppTextStyles.small.withColor(AppColors.subtitle)),
                     for (final tag in game.tags.take(_tagsShown)) TagChip(tag),
                   ],
                 ),

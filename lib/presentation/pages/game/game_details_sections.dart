@@ -110,8 +110,10 @@ class GameSummary extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
             children: [
-              Text('Marcadores populares:', style: AppTextStyles.small.withColor(AppColors.subtitle)),
-              TagList(tags: game.tags, semanticLabel: 'Marcadores populares'),
+              // A API junta os gêneros e as categorias da Steam; não são os
+              // marcadores que os jogadores votam lá, por isso "Categorias".
+              Text('Categorias:', style: AppTextStyles.small.withColor(AppColors.subtitle)),
+              TagList(tags: game.tags, semanticLabel: 'Categorias'),
             ],
           ),
         ],

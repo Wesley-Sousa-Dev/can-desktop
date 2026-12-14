@@ -107,7 +107,11 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> {
                 ],
               ),
             ),
-            CanIconButton(icon: LucideIcons.chevronRight, semanticLabel: 'Próxima recomendação', onPressed: _showNextSlide),
+            CanIconButton(
+              icon: LucideIcons.chevronRight,
+              semanticLabel: 'Próxima recomendação',
+              onPressed: _showNextSlide,
+            ),
           ],
         ),
       ],
