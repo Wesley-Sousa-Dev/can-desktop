@@ -53,6 +53,57 @@ class SiteHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final logo = Pressable(
+      isLink: true,
+      semanticLabel: 'Can, página inicial',
+      excludeChildSemantics: true,
+      onPressed: () => context.go(AppRoutes.store),
+      builder: (context, state) => const SizedBox(height: AppSizes.minTarget, child: Logo()),
+    );
+    // Com o texto do Windows bem ampliado (WCAG 1.4.4), os itens não cabem numa
+    // linha e quebram para a de baixo, como o site se reorganiza com o zoom.
+    // No tamanho normal, fica tudo numa linha, e o apelido encolhe se faltar espaço.
+    final hasLargeText = MediaQuery.textScalerOf(context).scale(_baseFontSize) > _baseFontSize * _largeTextScale;
+    final Widget content = hasLargeText
+        ? Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 8,
+                children: [
+                  logo,
+                  _PrimaryNavigation(currentPath: currentPath, wraps: true),
+                ],
+              ),
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CartLink(),
+                  SizedBox(width: 8),
+                  Flexible(child: _AccountLink()),
+                ],
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              logo,
+              SizedBox(width: context.isLargeWindow ? 32 : 16),
+              _PrimaryNavigation(currentPath: currentPath),
+              const Spacer(),
+              const _CartLink(),
+              const SizedBox(width: 8),
+              // O apelido pode ter até 20 caracteres: na janela de 800 px, ele
+              // encolhe com reticências em vez de empurrar o cabeçalho para fora.
+              const Flexible(child: _AccountLink()),
+            ],
+          );
+
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.panel,
@@ -63,23 +114,7 @@ class SiteHeader extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding, vertical: 8),
-            child: Row(
-              children: [
-                Pressable(
-                  isLink: true,
-                  semanticLabel: 'Can, página inicial',
-                  excludeChildSemantics: true,
-                  onPressed: () => context.go(AppRoutes.store),
-                  builder: (context, state) => const SizedBox(height: AppSizes.minTarget, child: Logo()),
-                ),
-                SizedBox(width: context.isLargeWindow ? 32 : 16),
-                _PrimaryNavigation(currentPath: currentPath),
-                const Spacer(),
-                const _CartLink(),
-                const SizedBox(width: 8),
-                const _AccountLink(),
-              ],
-            ),
+            child: content,
           ),
         ),
       ),
@@ -87,27 +122,32 @@ class SiteHeader extends StatelessWidget {
   }
 }
 
+// A partir de 125% do tamanho do texto, o cabeçalho pode quebrar a linha.
+const double _baseFontSize = 16;
+const double _largeTextScale = 1.25;
+
 class _PrimaryNavigation extends StatelessWidget {
-  const _PrimaryNavigation({required this.currentPath});
+  const _PrimaryNavigation({required this.currentPath, this.wraps = false});
 
   final String currentPath;
 
+  /// Com o texto ampliado, os itens quebram a linha em vez de ficarem lado a lado.
+  final bool wraps;
+
   @override
   Widget build(BuildContext context) {
+    final items = [
+      for (final link in primaryNavigationLinks)
+        NavigationItem(
+          label: link.label,
+          isCurrentPage: currentPath == link.path,
+          onPressed: () => context.go(link.path),
+        ),
+    ];
     return Semantics(
       container: true,
       label: 'Principal',
-      child: Row(
-        spacing: 4,
-        children: [
-          for (final link in primaryNavigationLinks)
-            NavigationItem(
-              label: link.label,
-              isCurrentPage: currentPath == link.path,
-              onPressed: () => context.go(link.path),
-            ),
-        ],
-      ),
+      child: wraps ? Wrap(spacing: 4, children: items) : Row(spacing: 4, children: items),
     );
   }
 }
@@ -250,7 +290,14 @@ class _AccountLink extends StatelessWidget {
           spacing: 8,
           children: [
             Avatar(fullName: user.fullName, size: AvatarSize.small),
-            Text(user.nickname, style: AppTextStyles.medium.emphasized),
+            Flexible(
+              child: Text(
+                user.nickname,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.medium.emphasized,
+              ),
+            ),
           ],
         ),
       ),

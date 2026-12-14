@@ -72,9 +72,13 @@ class StoreToolbar extends StatelessWidget {
               ],
             ),
           ),
-          BlocProvider(
-            create: (context) => SuggestionsCubit(context.read<SuggestStoreGames>()),
-            child: const SizedBox(width: 384, child: StoreSearch()),
+          const SizedBox(width: 16),
+          // Até 384 px; na janela de 800 px, a busca encolhe para as seções caberem.
+          Flexible(
+            child: BlocProvider(
+              create: (context) => SuggestionsCubit(context.read<SuggestStoreGames>()),
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 384), child: const StoreSearch()),
+            ),
           ),
         ],
       ),
