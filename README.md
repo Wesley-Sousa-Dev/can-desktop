@@ -106,8 +106,16 @@ graph TD
 
 - **Endereço da API:** o endereço de produção (`https://api-can.arisesystem.com.br/api`) é gravado no executável, em `lib/core/config/app_config.dart`. Quem recebe o aplicativo instalado não precisa configurar nada.
 - **Cache:** as listas de jogos ficam em memória por 10 minutos, como o cache do servidor da versão web, e as imagens da Steam ficam em cache no disco.
-- **Sessão:** o token JWT é enviado no cabeçalho `Authorization` e fica guardado no `flutter_secure_storage`, cifrado pela DPAPI do Windows com a conta do usuário.
 - **Jogos instaláveis:** os jogos da loja não têm pacotes de verdade, então todo jogo comprado instala o mesmo jogo de demonstração, o [Mindustry](https://github.com/Anuken/Mindustry), criado por **Anuken** e distribuído sob a licença GPL v3. A API entrega o `.zip` apenas a quem comprou o jogo. O aplicativo confere o SHA-256 do download, extrai os arquivos em `%LOCALAPPDATA%\Can\Jogos` fora da thread da interface e abre o executável em um processo separado.
+
+### Autenticação, armazenamento e memória
+
+- **Login:** `POST /api/sessions` devolve um token JWT, válido por 7 dias na configuração padrão da API. O aplicativo envia esse token no cabeçalho `Authorization: Bearer <token>` em todas as rotas da conta. Depois do cadastro (`POST /api/users`), o aplicativo faz o login automaticamente.
+- **Token no computador:** o token fica no `flutter_secure_storage`, que no Windows o cifra com a DPAPI, ligada à conta do usuário. Outra conta do Windows não consegue lê-lo, e a senha nunca é guardada pelo aplicativo.
+- **Ao abrir o aplicativo:** `GET /api/users/me` confirma o token salvo e restaura a sessão. Se a API recusar o token, ele é apagado. Se a API estiver fora do ar, o token é mantido para a próxima tentativa.
+- **Ao sair da conta:** o token é apagado do computador na hora, e `DELETE /api/sessions` o invalida também na API.
+- **Sem banco de dados:** a Can Games API guarda contas, sessões, carrinhos, listas de desejos, bibliotecas e pedidos na memória do servidor, sem banco de dados. Quando a API reinicia, inclusive a cada nova implantação, esses dados são perdidos. O token salvo deixa de valer, a API responde `401`, e o aplicativo encerra a sessão e passa a mostrar o convite para entrar. Nesse caso, é preciso criar a conta de novo. Os detalhes estão no [README da API](https://github.com/Ana72Lu/can-api#readme).
+- **O que fica no computador:** apenas o token, o cache das imagens da Steam e os jogos instalados. O carrinho, a lista de desejos e a biblioteca vêm sempre da API, e as listas de jogos ficam em cache na memória do aplicativo por 10 minutos.
 
 ### Camadas
 
